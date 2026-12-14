@@ -4,8 +4,6 @@ Interaktywna mapa punktów schronienia (miejsc ochronnych) w woj. śląskim
 z podziałem na województwo, powiaty i gminy, ze statystykami
 (punkty na 10 tys. mieszkańców, ranking JST) i historią zmian tydzień do tygodnia.
 
-Zakładka **Statystyki** pokazuje wykresy w czasie dla województwa, powiatu lub gminy: liczbę punktów i strukturę dostępności, zmiany między odczytami, punkty na 10 tys. mieszkańców oraz gminy z największym przyrostem i spadkiem.
-
 Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz niżej)
 
 ## Co jest w repozytorium
@@ -16,10 +14,9 @@ Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz ni�
 | `data/points.json` | punkty w woj. śląskim: `[szer., dług., dostępność, TERYT gminy, adres, identyfikator]` |
 | `data/gminy.json`, `powiaty.json`, `woj.json` | granice (PRG GUGiK, uproszczone) + ludność gmin (GUS 1.01.2024) |
 | `data/stats.json` | liczba punktów, podział wg dostępności i punkty na 10 tys. mieszk. dla każdej JST |
-| `data/history.json` | jeden wpis na każdy odczyt (od 7.09.2026): suma, struktura dostępności, nowe / usunięte / zmienione (także w podziale na rodzaj zmiany), dla każdej gminy liczba punktów wg dostępności (`gminy`) i zmiany `[nowe, usunięte, zmienione]` (`gch`) |
+| `data/history.json` | jeden wpis na każdą aktualizację: suma, nowe / usunięte / zmienione, liczba punktów w każdej gminie |
 | `data/changes/RRRR-MM-DD.json` | szczegółowa lista zmian z danego tygodnia (które punkty doszły, zniknęły, zmieniły adres, położenie lub dostępność) |
 | `scripts/update_data.py` | skrypt aktualizacji (tylko standardowy Python, bez dodatkowych pakietów) |
-| `scripts/rebuild_history.sh` | odtworzenie całej historii od zera z archiwalnych plików CSV |
 | `.github/workflows/update-data.yml` | automatyczna aktualizacja w każdy wtorek |
 | `.github/workflows/deploy.yml` | publikacja strony na GitHub Pages |
 

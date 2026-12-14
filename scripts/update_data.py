@@ -139,9 +139,6 @@ def main():
     ap.add_argument("--csv", default=CSV_URL)
     ap.add_argument("--date", default=None, help="data stanu RRRR-MM-DD (domyślnie dziś)")
     ap.add_argument("--force", action="store_true", help="pomiń kontrolę spadku liczby punktów")
-    ap.add_argument("--kod-hints", default=None,
-                    help="plik points.json, z którego brać gminę dla punktów o tych samych współrzędnych "
-                         "(używane przy odtwarzaniu historii)")
     args = ap.parse_args()
     date = args.date or dt.date.today().isoformat()
 
@@ -150,10 +147,6 @@ def main():
     gminy = Gminy(gminy_fc)
     prev = load("points.json", {"points": []})
     prev_by_id = {p[5]: p for p in prev["points"] if p[5]}
-    hints = {}
-    if args.kod_hints:
-        with open(args.kod_hints, encoding="utf-8") as fh:
-            hints = {(p[5], p[0], p[1]): p[3] for p in json.load(fh)["points"]}
 
     rows = read_csv(args.csv)
     pts, outside, unknown_access = [], [], 0
@@ -174,8 +167,6 @@ def main():
         # gmina: jeśli punkt się nie przesunął, zachowaj wcześniejsze przypisanie
         if old and abs(old[0] - la) < 1e-5 and abs(old[1] - lo) < 1e-5:
             kod = old[3]
-        elif (pid, round(la, 5), round(lo, 5)) in hints:
-            kod = hints[(pid, round(la, 5), round(lo, 5))]
         else:
             kod = gminy.locate(la, lo)
         if kod is None:
@@ -189,8 +180,7 @@ def main():
 
     # ----- zmiany względem poprzedniego stanu -----
     cur_by_id = {p[5]: p for p in pts}
-    # pierwszy odczyt (brak poprzedniego stanu) nie jest liczony jako „nowe punkty”
-    added = [p for pid, p in cur_by_id.items() if pid not in prev_by_id] if prev_by_id else []
+    added = [p for pid, p in cur_by_id.items() if pid not in prev_by_id]
     removed = [p for pid, p in prev_by_id.items() if pid not in cur_by_id]
     changed = []
     for pid, p in cur_by_id.items():
@@ -238,23 +228,10 @@ def main():
 
     hist = load("history.json", [])
     hist = [h for h in hist if h["date"] != date]
-    # zmiany w podziale na gminy: [nowe, usunięte, zmienione]
-    gch = {}
-    for lst, i in ((added, 0), (removed, 1), ([c["po"] for c in changed], 2)):
-        for p in lst:
-            gch.setdefault(p[3], [0, 0, 0])[i] += 1
-    changed_by = {}
-    for c in changed:
-        for w in c["zmiana"]:
-            changed_by[w] = changed_by.get(w, 0) + 1
     hist.append({
-        "date": date, "previous": prev.get("date") if prev["points"] else None,
-        "total_pl": total_pl, "total": len(pts), "acc": units["24"]["acc"],
+        "date": date, "total": len(pts), "acc": units["24"]["acc"],
         "added": len(added), "removed": len(removed), "changed": len(changed),
-        "changed_by": changed_by,
-        # liczba punktów w gminie wg dostępności: [na żądanie, całodobowe, określone godziny]
-        "gminy": {k: u["acc"] for k, u in units.items() if len(k) == 7 and u["n"]},
-        "gch": gch,
+        "gminy": {k: u["n"] for k, u in units.items() if len(k) == 7 and u["n"]},
     })
     hist.sort(key=lambda h: h["date"])
     save("history.json", hist)
