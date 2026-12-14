@@ -5,8 +5,11 @@ name: Cotygodniowa aktualizacja danych
 
 on:
   schedule:
-    # poniedziałek 06:00 UTC (7:00 czasu polskiego zimą, 8:00 latem)
-    - cron: "0 6 * * 1"
+    # wtorek 7:00 czasu polskiego (przez cały rok, także po zmianie czasu).
+    # Nie poniedziałek, bo KG PSP publikuje nowy plik w poniedziałek
+    # o nieznanej godzinie.
+    - cron: "0 7 * * 2"
+      timezone: "Europe/Warsaw"
   workflow_dispatch: # przycisk „Run workflow” w zakładce Actions
 
 concurrency:

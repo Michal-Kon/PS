@@ -17,7 +17,7 @@ Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz ni�
 | `data/history.json` | jeden wpis na każdą aktualizację: suma, nowe / usunięte / zmienione, liczba punktów w każdej gminie |
 | `data/changes/RRRR-MM-DD.json` | szczegółowa lista zmian z danego tygodnia (które punkty doszły, zniknęły, zmieniły adres, położenie lub dostępność) |
 | `scripts/update_data.py` | skrypt aktualizacji (tylko standardowy Python, bez dodatkowych pakietów) |
-| `.github/workflows/update-data.yml` | automatyczna aktualizacja w każdy poniedziałek |
+| `.github/workflows/update-data.yml` | automatyczna aktualizacja w każdy wtorek |
 | `.github/workflows/deploy.yml` | publikacja strony na GitHub Pages |
 
 Dostępność w `points.json`: `0` = na żądanie, `1` = całodobowa, `2` = określone godziny.
@@ -37,7 +37,7 @@ Punkty, których współrzędne wypadają poza województwem, są pomijane (ich 
 
 ## Jak działa cotygodniowa aktualizacja
 
-W każdy poniedziałek o 6:00 UTC GitHub uruchamia `update-data.yml`, który:
+W każdy wtorek o 7:00 czasu polskiego GitHub uruchamia `update-data.yml`, który:
 
 1. pobiera CSV z punktami dla całej Polski,
 2. wybiera woj. śląskie i przypisuje punkty do gmin,
