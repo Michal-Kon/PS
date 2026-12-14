@@ -12,7 +12,6 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1720);--ink:light-dark(#121212,#e9eef3);--mute:light-dark(#5a6470,#9aa6b2);--line:light-dark(#d9e1e7,#26323d);--panel:light-dark(#eef3f6,#16212b);--blue:light-dark(#0b3d91,#7fa8ff);--org:#f39200;--map:light-dark(#f6f8fa,#121b24)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 header{background:var(--blue);color:#fff;padding:18px 20px 16px}
 :root header{background:#0b3d91}
@@ -70,25 +69,6 @@ tbody tr{cursor:pointer}
 .tt .tr{display:grid;grid-template-columns:max-content 1fr 3em;white-space:nowrap;gap:6px;align-items:center;font-size:12px;margin:2px 0}
 .tt .tr .t{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.tt .tr .t i{display:block;height:100%}
 .tt .tr em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
-.tabs{border-bottom:1px solid var(--line);background:var(--bg)}
-.tabs .in{max-width:1400px;margin:0 auto;padding:0 20px;display:flex;gap:4px}
-.tabs button{font:600 15px Inter,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:12px 14px 9px;cursor:pointer}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--org)}
-#view-stats{max-width:1400px;margin:0 auto;padding:16px 20px 32px}
-.sbar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
-.sbar h2{font:600 26px/1.1 "Source Serif 4",Georgia,serif;margin:0}
-.sbar label{font-size:14px;display:flex;gap:8px;align-items:center}
-.snote{font-size:13px;color:var(--mute);margin:6px 0 14px}
-.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
-@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr)}}
-#view-stats .card{background:var(--panel);border-radius:10px;padding:14px 16px;margin:0}
-#view-stats .card .sub{font-size:13px;color:var(--mute);margin:-4px 0 8px}
-.cv{position:relative;height:280px}
-.t5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-@media(max-width:700px){.t5{grid-template-columns:minmax(0,1fr)}}
-.t5 h4{font:600 13px Inter,sans-serif;margin:6px 0;color:var(--mute)}
-.t5 td{cursor:default}.t5 td.up{color:light-dark(#1a7f37,#6fdd8b);font-weight:600}.t5 td.down{color:light-dark(#b42318,#ff8a80);font-weight:600}
-.t5 th{cursor:default}
 .home-btn{display:grid!important;place-items:center;color:#121212}
 .delta{font-size:13px;margin-top:10px}.up{color:light-dark(#1a7f37,#6fdd8b)}.down{color:light-dark(#b42318,#ff8a80)}
 .spark{display:block;width:100%;height:56px;margin:6px 0 4px}
@@ -105,11 +85,7 @@ tbody tr{cursor:pointer}
 <p id="sub">KW PSP / WCZK · dane KG PSP z dane.gov.pl</p></div>
 </div></header>
 
-<nav class="tabs" role="tablist" aria-label="Widok">
-<div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button></div>
-</nav>
-
-<main id="view-map" role="tabpanel" aria-labelledby="tab-map">
+<main>
 <section>
 <div class="bar">
 <div class="seg" role="group" aria-label="Podział">
@@ -136,22 +112,6 @@ tbody tr{cursor:pointer}
 </aside>
 </main>
 
-<section id="view-stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
-<div class="sbar">
-<h2 id="stTitle">Statystyki</h2>
-<label>Jednostka: <select id="stUnit" aria-label="Jednostka do statystyk"></select></label>
-</div>
-<p class="snote" id="stNote"></p>
-<div class="sgrid">
-<figure class="card"><h3>1. Liczba punktów w czasie</h3><p class="sub">wg rodzaju dostępności, stan na dzień odczytu</p><div class="cv"><canvas id="ch1"></canvas></div></figure>
-<figure class="card"><h3>2. Struktura dostępności</h3><p class="sub">udział w liczbie punktów, %</p><div class="cv"><canvas id="ch2"></canvas></div></figure>
-<figure class="card"><h3>3. Zmiany między odczytami</h3><p class="sub">nowe, usunięte i zmienione punkty od poprzedniego odczytu</p><div class="cv"><canvas id="ch3"></canvas></div></figure>
-<figure class="card"><h3>4. Punkty na 10 tys. mieszkańców</h3><p class="sub" id="ch4sub"></p><div class="cv"><canvas id="ch4"></canvas></div></figure>
-</div>
-<div class="card"><h3 id="t5title">5. Gminy z największą zmianą liczby punktów</h3><p class="sub" id="t5sub"></p>
-<div class="t5"><div><h4>Największy przyrost</h4><table id="t5up"></table></div><div><h4>Największy spadek</h4><table id="t5down"></table></div></div></div>
-</section>
-
 <section class="notes">
 <h3>Skąd są dane i czego nie ma</h3>
 <ul>
@@ -165,7 +125,6 @@ tbody tr{cursor:pointer}
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -174,7 +133,7 @@ const fmt=(v,d=0)=>v==null||!isFinite(v)?'–':v.toLocaleString('pl-PL',{minimum
 const ACC=['Na żądanie','Całodobowa','Określone godziny'];
 const ACOL=['#7a6fd0','#0b3d91','#f39200'];
 const RAMP=['#e3ecf5','#b9d0e8','#86afd8','#5288c2','#2a62a6','#0b3d91'];
-let statsOn=false,charts={},home,plLayer,hovered=null,hlLayer=null,tt,G,P,W,PTS,META,HIST=[],units={},level='pow',metric='per10k',selected=null,map,geoLayer,ptsLayer,wojLayer,sortK='per10k',sortD=-1;
+let home,plLayer,hovered=null,hlLayer=null,tt,G,P,W,PTS,META,HIST=[],units={},level='pow',metric='per10k',selected=null,map,geoLayer,ptsLayer,wojLayer,sortK='per10k',sortD=-1;
 
 const pd=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||'');return m?`${+m[3]}.${+m[2]}.${m[1]}`:(d||'–')};
 const get=f=>fetch('data/'+f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(f+': '+r.status);return r.json()});
@@ -182,7 +141,7 @@ Promise.all([get('gminy.json'),get('powiaty.json'),get('woj.json'),get('points.j
   G=g;P=p;W=w;PTS=pts.points;META=pts;HIST=h;
   $('#dd').textContent=pd(pts.date);$('#sub').textContent='KW PSP / WCZK · dane KG PSP z dane.gov.pl, stan na '+pd(pts.date);
   $('#dpl').textContent=fmt(pts.total_pl);$('#draw').textContent=fmt(pts.raw);$('#dout').textContent=fmt(pts.outside);
-  build();init();renderHistory();tabs();$('#load').remove();
+  build();init();renderHistory();$('#load').remove();
   const none=G.features.filter(f=>!units[f.properties.kod].n).map(f=>f.properties.nazwa).sort((a,b)=>a.localeCompare(b,'pl'));
   $('#dnone').textContent=none.length?`Gminy bez ani jednego punktu w zbiorze (${none.length}): ${none.join(', ')}.`:'Każda gmina ma co najmniej jeden punkt.';
 }).catch(e=>{$('#load').textContent='Nie udało się wczytać danych: '+e.message});
@@ -270,7 +229,7 @@ function legend(){
   $('#legend').innerHTML=ramp+ACC.map((a,i)=>`<span><span class="dot" style="background:${ACOL[i]}"></span>${a}</span>`).join('');
 }
 function select(u){
-  selected=u;if(statsOn)stats();
+  selected=u;
   const par=u.kod.length===7?units[u.parent]:null, woj=units['24'];
   const bars=ACC.map((a,i)=>({a,v:u.acc[i],c:ACOL[i]}));
   const mx=Math.max(1,...bars.map(b=>b.v));
@@ -288,10 +247,7 @@ function select(u){
   if(u.f&&u.kod!=='24')map.fitBounds(L.geoJSON(u.f).getBounds(),{maxZoom:12,padding:[20,20]});
   table();
 }
-const tot=v=>Array.isArray(v)?v[0]+v[1]+v[2]:v;
-function countAt(h,u){if(!h)return null;if(u.kod==='24')return h.total;let s=0;for(const k in h.gminy)if(k.startsWith(u.kod))s+=tot(h.gminy[k]);return s}
-function accAt(h,u){if(u.kod==='24')return h.acc;const a=[0,0,0];for(const k in h.gminy)if(k.startsWith(u.kod)&&Array.isArray(h.gminy[k]))h.gminy[k].forEach((v,i)=>a[i]+=v);return a}
-function chAt(h,u){if(u.kod==='24')return[h.added,h.removed,h.changed];const a=[0,0,0];for(const k in h.gch||{})if(k.startsWith(u.kod))h.gch[k].forEach((v,i)=>a[i]+=v);return a}
+function countAt(h,u){if(!h)return null;if(u.kod==='24')return h.total;let s=0;for(const k in h.gminy)if(k.startsWith(u.kod))s+=h.gminy[k];return s}
 function hover(u,ll){
   if(u!==hovered){
     hovered=u;if(hlLayer){hlLayer.remove();hlLayer=null}
@@ -328,68 +284,6 @@ function renderHistory(){
   el.innerHTML=`<h3>Historia aktualizacji</h3>${spark(HIST.map(h=>h.total))}
   ${last.map(h=>`<div class="hrow"><span>${pd(h.date)}</span><span><b style="color:var(--ink)">${fmt(h.total)}</b> pkt${h===HIST[0]?' · stan początkowy':` · +${fmt(h.added)} / −${fmt(h.removed)} / zm. ${fmt(h.changed)}`}</span></div>`).join('')}
   <div class="cmp">Dane pobierane automatycznie co tydzień z dane.gov.pl. „+” nowe punkty, „−” usunięte, „zm.” zmieniony adres, położenie lub dostępność.</div>`;
-}
-// ---------- zakładka Statystyki ----------
-function tabs(){
-  const pw=Object.values(units).filter(u=>u.kod.length===4).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
-  const gm=Object.values(units).filter(u=>u.kod.length===7).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
-  $('#stUnit').innerHTML=`<option value="24">województwo śląskie</option><optgroup label="Powiaty">${pw.map(u=>`<option value="${u.kod}">${esc(u.name)}</option>`).join('')}</optgroup><optgroup label="Gminy">${gm.map(u=>`<option value="${u.kod}">${esc(u.name)}${units[u.parent].name!==u.name?' ('+esc(units[u.parent].name)+')':''}</option>`).join('')}</optgroup>`;
-  $('#stUnit').onchange=e=>select(units[e.target.value]);
-  const show=st=>{statsOn=st;$('#view-map').hidden=st;$('#view-stats').hidden=!st;$('#tab-map').setAttribute('aria-selected',!st);$('#tab-stats').setAttribute('aria-selected',st);
-    if(st)stats();else{map.invalidateSize();if(selected&&selected.kod!=='24')map.fitBounds(L.geoJSON(selected.f).getBounds(),{maxZoom:12,padding:[20,20]});else home()}if(location.hash!==(st?'#statystyki':''))history.replaceState(null,'',st?'#statystyki':location.pathname)};
-  $('#tab-map').onclick=()=>show(false);$('#tab-stats').onclick=()=>show(true);
-  if(location.hash==='#statystyki')show(true);
-}
-function stats(){
-  if(typeof Chart==='undefined'||!HIST.length){$('#stNote').textContent='Brak danych historycznych lub nie udało się wczytać biblioteki wykresów.';return}
-  const u=selected,woj=units['24'],H=HIST;
-  $('#stUnit').value=u.kod;
-  $('#stTitle').textContent='Statystyki: '+u.name;
-  const gaps=H.slice(1).filter((h,i)=>(Date.parse(h.date)-Date.parse(H[i].date))/864e5>8).length;
-  $('#stNote').textContent=`${H.length} odczytów od ${pd(H[0].date)} do ${pd(H[H.length-1].date)}. Odczyty nie są równomierne${gaps?` (${gaps} przerw dłuższych niż tydzień)`:''}, więc oś czasu pokazuje rzeczywiste daty, a zmiany na wykresie 3 obejmują cały okres od poprzedniego odczytu.`;
-  const cc=v=>{const e=document.createElement('i');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c},mute=cc('--mute'),line=cc('--line');
-  Chart.defaults.color=mute;Chart.defaults.borderColor=line;Chart.defaults.font.family='Inter,system-ui,sans-serif';Chart.defaults.animation=false;
-  const X=H.map(h=>Date.parse(h.date));
-  const xAxis={type:'linear',min:X[0]-3*864e5,max:X[X.length-1]+3*864e5,afterBuildTicks:a=>{a.ticks=X.map(v=>({value:v}))},ticks:{callback:v=>pd(new Date(v).toISOString().slice(0,10)).replace(/\.\d{4}$/,''),maxRotation:0,autoSkip:true},grid:{display:false}};
-  const tt={callbacks:{title:it=>{const h=H[X.indexOf(it[0].parsed.x)];return h?pd(h.date)+(h.previous?` (od ${pd(h.previous)})`:''):''}}};
-  const mk=(id,cfg)=>{if(charts[id])charts[id].destroy();charts[id]=new Chart($('#'+id),cfg)};
-  const acc=H.map(h=>accAt(h,u)),n=acc.map(a=>a[0]+a[1]+a[2]);
-  // 1
-  mk('ch1',{type:'line',data:{datasets:ACC.map((a,i)=>({label:a,data:X.map((x,j)=>({x,y:acc[j][i]})),backgroundColor:ACOL[i]+'cc',borderColor:ACOL[i],fill:true,pointRadius:3,tension:0}))},
-    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:xAxis,y:{stacked:true,beginAtZero:true,ticks:{callback:v=>fmt(v)}}},
-      plugins:{tooltip:{...tt,callbacks:{...tt.callbacks,footer:it=>'Razem: '+fmt(n[it[0].dataIndex])}},legend:{position:'bottom'}}}});
-  // 2
-  mk('ch2',{type:'line',data:{datasets:ACC.map((a,i)=>({label:a,data:X.map((x,j)=>({x,y:n[j]?acc[j][i]/n[j]*100:null})),backgroundColor:ACOL[i]+'cc',borderColor:ACOL[i],fill:true,pointRadius:3,tension:0}))},
-    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:xAxis,y:{stacked:true,min:0,max:100,ticks:{callback:v=>v+'%'}}},
-      plugins:{tooltip:{...tt,callbacks:{...tt.callbacks,label:c=>`${c.dataset.label}: ${fmt(c.parsed.y,1)}% (${fmt(acc[c.dataIndex][c.datasetIndex])})`}},legend:{position:'bottom'}}}});
-  // 3
-  const ch=H.map(h=>chAt(h,u)),X3=X.slice(1);
-  const cb=h=>h.changed_by&&Object.keys(h.changed_by).length?' ('+Object.entries(h.changed_by).map(([k,v])=>k+' '+fmt(v)).join(', ')+')':'';
-  mk('ch3',{type:'bar',data:{datasets:[
-      {label:'Nowe',data:X3.map((x,j)=>({x,y:ch[j+1][0]})),backgroundColor:'#2e9e5b',stack:'s'},
-      {label:'Usunięte',data:X3.map((x,j)=>({x,y:-ch[j+1][1]})),backgroundColor:'#d14b3d',stack:'s'},
-      {label:'Zmienione',data:X3.map((x,j)=>({x,y:ch[j+1][2]})),backgroundColor:'#8a96a3',stack:'c'}]},
-    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},datasets:{bar:{barThickness:16}},
-      scales:{x:{...xAxis,afterBuildTicks:a=>{a.ticks=X3.map(v=>({value:v}))}},y:{stacked:false,ticks:{callback:v=>fmt(v)}}},
-      plugins:{tooltip:{...tt,callbacks:{...tt.callbacks,label:c=>`${c.dataset.label}: ${fmt(Math.abs(c.parsed.y))}`+(c.datasetIndex===2&&u.kod==='24'?cb(H[c.dataIndex+1]):'')}},legend:{position:'bottom'}}}});
-  // 4
-  const wn=H.map(h=>h.total),ds=[{label:u.name,data:X.map((x,j)=>({x,y:u.pop?n[j]/u.pop*1e4:null})),borderColor:'#f39200',backgroundColor:'#f39200',pointRadius:3,tension:0}];
-  if(u.kod!=='24')ds.push({label:'województwo śląskie',data:X.map((x,j)=>({x,y:wn[j]/woj.pop*1e4})),borderColor:'#0b3d91',backgroundColor:'#0b3d91',borderDash:[5,4],pointRadius:2,tension:0});
-  $('#ch4sub').textContent=u.kod==='24'?'ludność stała (GUS, 1.01.2024), więc zmienia się tylko liczba punktów':'na tle średniej województwa; ludność stała (GUS, 1.01.2024)';
-  mk('ch4',{type:'line',data:{datasets:ds},options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:xAxis,y:{beginAtZero:true,ticks:{callback:v=>fmt(v,1)}}},
-    plugins:{tooltip:{...tt,callbacks:{...tt.callbacks,label:c=>`${c.dataset.label}: ${fmt(c.parsed.y,2)}`}},legend:{position:'bottom'}}}});
-  // 5
-  const scope=u.kod==='24'?woj:u.kod.length===4?u:units[u.parent];
-  const a0=H[0],a1=H[H.length-1];
-  const rows=Object.values(units).filter(g=>g.kod.length===7&&g.kod.startsWith(scope.kod==='24'?'24':scope.kod)).map(g=>{const p=tot(a0.gminy[g.kod]||0),q=tot(a1.gminy[g.kod]||0);return{g,p,q,d:q-p}});
-  $('#t5sub').textContent=`Od ${pd(a0.date)} do ${pd(a1.date)} · ${scope.kod==='24'?'wszystkie gminy województwa':'gminy: '+scope.name}`;
-  const trow=r=>`<tr class="${r.g===u?'sel':''}" data-k="${r.g.kod}"><td>${esc(r.g.name)}</td><td>${fmt(r.p)}</td><td>${fmt(r.q)}</td><td class="${r.d>0?'up':r.d<0?'down':''}">${r.d>0?'+':''}${fmt(r.d)}</td><td>${r.p?(r.d>0?'+':'')+fmt(r.d/r.p*100)+'%':'–'}</td></tr>`;
-  const head=`<thead><tr><th>Gmina</th><th>${pd(a0.date).replace(/\.\d{4}$/,'')}</th><th>${pd(a1.date).replace(/\.\d{4}$/,'')}</th><th>Zmiana</th><th>%</th></tr></thead>`;
-  const up=rows.filter(r=>r.d>0).sort((a,b)=>b.d-a.d||a.g.name.localeCompare(b.g.name,'pl')).slice(0,10);
-  const dn=rows.filter(r=>r.d<0).sort((a,b)=>a.d-b.d||a.g.name.localeCompare(b.g.name,'pl')).slice(0,10);
-  $('#t5up').innerHTML=head+'<tbody>'+(up.map(trow).join('')||'<tr><td colspan="5">brak gmin z przyrostem</td></tr>')+'</tbody>';
-  $('#t5down').innerHTML=head+'<tbody>'+(dn.map(trow).join('')||'<tr><td colspan="5">brak gmin ze spadkiem</td></tr>')+'</tbody>';
-  document.querySelectorAll('.t5 tbody tr[data-k]').forEach(tr=>{tr.style.cursor='pointer';tr.onclick=()=>select(units[tr.dataset.k])});
 }
 function table(){
   const rows=list().slice().sort((a,b)=>{const x=a[sortK],y=b[sortK];return sortK==='name'?sortD*x.localeCompare(y,'pl'):sortD*((x??-1)-(y??-1))});
