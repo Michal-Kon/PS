@@ -1,3 +1,69 @@
-# PS
+# Punkty schronienia – województwo śląskie
 
-Punkty schronienia – województwo śląskie.
+Interaktywna mapa punktów schronienia (miejsc ochronnych) w woj. śląskim
+z podziałem na województwo, powiaty i gminy, ze statystykami
+(punkty na 10 tys. mieszkańców, ranking JST) i historią zmian tydzień do tygodnia.
+
+Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz niżej)
+
+## Co jest w repozytorium
+
+| Ścieżka | Zawartość |
+|---|---|
+| `index.html` | cała aplikacja (Leaflet + podkład OpenStreetMap), bez kroku budowania |
+| `data/points.json` | punkty w woj. śląskim: `[szer., dług., dostępność, TERYT gminy, adres, identyfikator]` |
+| `data/gminy.json`, `powiaty.json`, `woj.json` | granice (PRG GUGiK, uproszczone) + ludność gmin (GUS 1.01.2024) |
+| `data/stats.json` | liczba punktów, podział wg dostępności i punkty na 10 tys. mieszk. dla każdej JST |
+| `data/history.json` | jeden wpis na każdą aktualizację: suma, nowe / usunięte / zmienione, liczba punktów w każdej gminie |
+| `data/changes/RRRR-MM-DD.json` | szczegółowa lista zmian z danego tygodnia (które punkty doszły, zniknęły, zmieniły adres, położenie lub dostępność) |
+| `scripts/update_data.py` | skrypt aktualizacji (tylko standardowy Python, bez dodatkowych pakietów) |
+| `.github/workflows/update-data.yml` | automatyczna aktualizacja w każdy poniedziałek |
+| `.github/workflows/deploy.yml` | publikacja strony na GitHub Pages |
+
+Dostępność w `points.json`: `0` = na żądanie, `1` = całodobowa, `2` = określone godziny.
+
+## Źródła danych
+
+- Punkty: „Punkty schronienia — dane CSV”, Komenda Główna PSP,
+  [dane.gov.pl, zbiór 28058](https://dane.gov.pl/pl/dataset/28058),
+  plik `https://gdziesieukryc.pl/PS_XML/punkty_schronienia.csv` (cała Polska, aktualizowany co tydzień).
+- Granice JST: Państwowy Rejestr Granic, GUGiK.
+- Ludność: GUS (przez Eurostat/GISCO LAU 2024), stan na 1.01.2024 r.
+- Podkład mapy: © współtwórcy OpenStreetMap.
+
+Gmina punktu jest wyznaczana ze współrzędnych (punkt w wielokącie gminy), a nie z pola
+„Gmina” w CSV, bo część rekordów ma tam „Nieznana” lub gminę sąsiednią.
+Punkty, których współrzędne wypadają poza województwem, są pomijane (ich liczba jest w `points.json`).
+
+## Jak działa cotygodniowa aktualizacja
+
+W każdy poniedziałek o 6:00 UTC GitHub uruchamia `update-data.yml`, który:
+
+1. pobiera CSV z punktami dla całej Polski,
+2. wybiera woj. śląskie i przypisuje punkty do gmin,
+3. porównuje z poprzednim tygodniem i dopisuje wpis do `data/history.json` oraz plik do `data/changes/`,
+4. przelicza `data/stats.json`,
+5. commituje zmiany do `main` i publikuje stronę na nowo.
+
+Jeśli w nowym pliku jest o ponad połowę mniej punktów niż poprzednio, skrypt przerywa pracę
+bez zapisu (ochrona przed uszkodzonym plikiem źródłowym). Nieudane uruchomienie widać
+w zakładce **Actions**, a GitHub wysyła o nim e-mail.
+
+Aktualizację można też uruchomić ręcznie: **Actions → Cotygodniowa aktualizacja danych → Run workflow**.
+
+## Pierwsze uruchomienie (jednorazowo, w ustawieniach repozytorium)
+
+1. **GitHub Pages:** Settings → Pages → *Build and deployment* → *Source*: wybierz **GitHub Actions**.
+2. **Actions:** w publicznym repozytorium są włączone domyślnie. Jeśli nie, Settings → Actions → General →
+   *Allow all actions and reusable workflows*.
+3. Po zmianie źródła Pages wejdź w **Actions → Publikacja strony → Run workflow**, żeby opublikować stronę od razu.
+
+## Uruchomienie lokalnie
+
+```bash
+python3 scripts/update_data.py            # pobiera świeże dane
+python3 scripts/update_data.py --csv punkty_schronienia.csv   # z pliku
+python3 -m http.server 8000               # potem otwórz http://localhost:8000
+```
+
+Strony nie da się otworzyć bezpośrednio z dysku (`file://`), bo przeglądarka blokuje wtedy wczytywanie plików JSON.

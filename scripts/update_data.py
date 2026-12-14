@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Cotygodniowa aktualizacja danych o punktach schronienia (woj. śląskie).
+
+Co robi:
+  1. pobiera CSV „Punkty schronienia” KG PSP (dane.gov.pl, cała Polska),
+  2. wybiera rekordy z województwa śląskiego,
+  3. przypisuje każdemu punktowi gminę (TERYT) na podstawie współrzędnych
+     i granic z data/gminy.json,
+  4. zapisuje data/points.json i data/stats.json,
+  5. porównuje z poprzednim stanem i dopisuje tydzień do data/history.json
+     oraz listę zmian do data/changes/<data>.json.
+
+Tylko biblioteka standardowa Pythona (3.9+), bez dodatkowych pakietów.
+
+Użycie:
+  python scripts/update_data.py                       # pobiera CSV z sieci
+  python scripts/update_data.py --csv plik.csv        # lokalny plik
+  python scripts/update_data.py --date 2026-12-07     # wymuszona data stanu
+"""
+import argparse
+import csv
+import datetime as dt
+import io
+import json
+import math
+import os
+import sys
+import urllib.request
+
+CSV_URL = "https://gdziesieukryc.pl/PS_XML/punkty_schronienia.csv"
+WOJ = "śląskie"
+ACCESS = {"Na żądanie": 0, "Całodobowa": 1, "Określone godziny": 2}
+# punkt tuż za granicą gminy (błąd współrzędnych / uproszczone granice):
+# przypisz do najbliższej gminy, jeśli jest bliżej niż ~300 m
+NEAREST_MAX_DEG = 0.004
+# zabezpieczenie przed uszkodzonym plikiem: nie nadpisuj danych, jeśli
+# liczba punktów spadła o więcej niż połowę
+MIN_RATIO = 0.5
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "data")
+
+
+def load(name, default=None):
+    path = os.path.join(DATA, name)
+    if not os.path.exists(path):
+        return default
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def save(name, obj):
+    path = os.path.join(DATA, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
+        fh.write("\n")
+
+
+# ---------- geometria (bez zależności) ----------
+
+def polygons(geom):
+    if geom["type"] == "Polygon":
+        return [geom["coordinates"]]
+    return geom["coordinates"]
+
+
+def ring_contains(ring, x, y):
+    inside = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def seg_dist(px, py, ax, ay, bx, by):
+    # odległość w stopniach, z poprawką na szerokość geograficzną
+    k = math.cos(math.radians(py))
+    px, ax, bx = px * k, ax * k, bx * k
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+class Gminy:
+    def __init__(self, fc):
+        self.items = []
+        for f in fc["features"]:
+            polys = polygons(f["geometry"])
+            xs = [c[0] for p in polys for c in p[0]]
+            ys = [c[1] for p in polys for c in p[0]]
+            self.items.append((f["properties"]["kod"], polys, (min(xs), min(ys), max(xs), max(ys))))
+
+    def locate(self, lat, lon):
+        for kod, polys, (x0, y0, x1, y1) in self.items:
+            if not (x0 <= lon <= x1 and y0 <= lat <= y1):
+                continue
+            for poly in polys:
+                if ring_contains(poly[0], lon, lat) and not any(ring_contains(h, lon, lat) for h in poly[1:]):
+                    return kod
+        best, bestd = None, NEAREST_MAX_DEG
+        for kod, polys, (x0, y0, x1, y1) in self.items:
+            if lon < x0 - bestd or lon > x1 + bestd or lat < y0 - bestd or lat > y1 + bestd:
+                continue
+            for poly in polys:
+                for ring in poly:
+                    for a, b in zip(ring, ring[1:]):
+                        d = seg_dist(lon, lat, a[0], a[1], b[0], b[1])
+                        if d < bestd:
+                            best, bestd = kod, d
+        return best
+
+
+# ---------- dane ----------
+
+def read_csv(src):
+    if src.startswith("http"):
+        req = urllib.request.Request(src, headers={"User-Agent": "ps-app-data-update"})
+        with urllib.request.urlopen(req, timeout=180) as r:
+            text = r.read().decode("utf-8-sig")
+    else:
+        with open(src, encoding="utf-8-sig") as fh:
+            text = fh.read()
+    rows = list(csv.DictReader(io.StringIO(text)))
+    need = {"Identyfikator publiczny", "Wojewodztwo", "Szerokosc geograficzna",
+            "Dlugosc geograficzna", "Adres", "Dostepnosc"}
+    missing = need - set(rows[0].keys() if rows else [])
+    if missing:
+        sys.exit(f"Brak kolumn w CSV: {sorted(missing)} – zmienił się format źródła?")
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--csv", default=CSV_URL)
+    ap.add_argument("--date", default=None, help="data stanu RRRR-MM-DD (domyślnie dziś)")
+    ap.add_argument("--force", action="store_true", help="pomiń kontrolę spadku liczby punktów")
+    args = ap.parse_args()
+    date = args.date or dt.date.today().isoformat()
+
+    gminy_fc = load("gminy.json")
+    powiaty_fc = load("powiaty.json")
+    gminy = Gminy(gminy_fc)
+    prev = load("points.json", {"points": []})
+    prev_by_id = {p[5]: p for p in prev["points"] if p[5]}
+
+    rows = read_csv(args.csv)
+    pts, outside, unknown_access = [], [], 0
+    raw = [r for r in rows if r["Wojewodztwo"].strip() == WOJ]
+    for r in raw:
+        try:
+            la = float(r["Szerokosc geograficzna"].replace(",", "."))
+            lo = float(r["Dlugosc geograficzna"].replace(",", "."))
+        except ValueError:
+            outside.append(r["Identyfikator publiczny"])
+            continue
+        acc = ACCESS.get(r["Dostepnosc"].strip())
+        if acc is None:
+            unknown_access += 1
+            acc = 0
+        pid = r["Identyfikator publiczny"].strip()
+        old = prev_by_id.get(pid)
+        # gmina: jeśli punkt się nie przesunął, zachowaj wcześniejsze przypisanie
+        if old and abs(old[0] - la) < 1e-5 and abs(old[1] - lo) < 1e-5:
+            kod = old[3]
+        else:
+            kod = gminy.locate(la, lo)
+        if kod is None:
+            outside.append(pid)
+            continue
+        pts.append([round(la, 5), round(lo, 5), acc, kod, r["Adres"].strip(), pid])
+    pts.sort(key=lambda p: p[5])
+
+    if prev["points"] and len(pts) < MIN_RATIO * len(prev["points"]) and not args.force:
+        sys.exit(f"Podejrzanie mało punktów ({len(pts)} wobec {len(prev['points'])}) – przerywam bez zapisu.")
+
+    # ----- zmiany względem poprzedniego stanu -----
+    cur_by_id = {p[5]: p for p in pts}
+    added = [p for pid, p in cur_by_id.items() if pid not in prev_by_id]
+    removed = [p for pid, p in prev_by_id.items() if pid not in cur_by_id]
+    changed = []
+    for pid, p in cur_by_id.items():
+        o = prev_by_id.get(pid)
+        if not o:
+            continue
+        what = []
+        if abs(o[0] - p[0]) > 1e-4 or abs(o[1] - p[1]) > 1e-4:
+            what.append("położenie")
+        if o[2] != p[2]:
+            what.append("dostępność")
+        if o[4] != p[4]:
+            what.append("adres")
+        if o[3] != p[3]:
+            what.append("gmina")
+        if what:
+            changed.append({"id": pid, "zmiana": what, "przed": o, "po": p})
+
+    # ----- statystyki per JST -----
+    pnames = {f["properties"]["kod"]: f["properties"]["nazwa"] for f in powiaty_fc["features"]}
+    units = {"24": {"nazwa": "województwo śląskie", "pop": 0}}
+    for k, n in pnames.items():
+        units[k] = {"nazwa": n, "pop": 0}
+    for f in gminy_fc["features"]:
+        p = f["properties"]
+        units[p["kod"]] = {"nazwa": p["nazwa"], "pop": p.get("pop") or 0}
+        for k in (p["kod"][:4], "24"):
+            units[k]["pop"] += p.get("pop") or 0
+    for u in units.values():
+        u.update(n=0, acc=[0, 0, 0])
+    for p in pts:
+        for k in (p[3], p[3][:4], "24"):
+            units[k]["n"] += 1
+            units[k]["acc"][p[2]] += 1
+    for u in units.values():
+        u["per10k"] = round(u["n"] / u["pop"] * 1e4, 2) if u["pop"] else None
+
+    # ----- zapis -----
+    total_pl = len(rows)
+    save("points.json", {
+        "date": date, "source": CSV_URL, "total_pl": total_pl,
+        "raw": len(raw), "outside": len(outside), "points": pts,
+    })
+    save("stats.json", {"date": date, "units": units})
+
+    hist = load("history.json", [])
+    hist = [h for h in hist if h["date"] != date]
+    hist.append({
+        "date": date, "total": len(pts), "acc": units["24"]["acc"],
+        "added": len(added), "removed": len(removed), "changed": len(changed),
+        "gminy": {k: u["n"] for k, u in units.items() if len(k) == 7 and u["n"]},
+    })
+    hist.sort(key=lambda h: h["date"])
+    save("history.json", hist)
+    if prev["points"]:
+        save(f"changes/{date}.json", {
+            "date": date, "previous": prev.get("date"),
+            "added": added, "removed": removed, "changed": changed,
+        })
+
+    print(f"Stan na {date}: {len(pts)} punktów w woj. {WOJ} (cała Polska: {total_pl}).")
+    print(f"Pominięte (poza granicami / błędne współrzędne): {len(outside)}"
+          + (f" {outside}" if outside else ""))
+    if unknown_access:
+        print(f"Nieznana wartość dostępności w {unknown_access} rekordach (przyjęto „Na żądanie”).")
+    print(f"Zmiany od {prev.get('date')}: +{len(added)} nowych, -{len(removed)} usuniętych, {len(changed)} zmienionych.")
+
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(f"### Punkty schronienia – stan na {date}\n\n"
+                     f"- punktów w woj. śląskim: **{len(pts)}** (cała Polska: {total_pl})\n"
+                     f"- nowe: {len(added)}, usunięte: {len(removed)}, zmienione: {len(changed)}\n"
+                     f"- pominięte (poza województwem): {len(outside)}\n")
+
+
+if __name__ == "__main__":
+    main()
