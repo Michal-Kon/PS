@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punkty schronienia – woj. śląskie</title>
+<meta name="description" content="Interaktywna mapa punktów schronienia w województwie śląskim z podziałem na powiaty i gminy, statystykami na 10 tys. mieszkańców i historią zmian tydzień do tygodnia.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1720);--ink:light-dark(#121212,#e9eef3);--mute:light-dark(#5a6470,#9aa6b2);--line:light-dark(#d9e1e7,#26323d);--panel:light-dark(#eef3f6,#16212b);--blue:light-dark(#0b3d91,#7fa8ff);--org:#f39200;--map:light-dark(#f6f8fa,#121b24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--blue);color:#fff;padding:18px 20px 16px}
+:root header{background:#0b3d91}
+header .in{max-width:1400px;margin:0 auto;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.sign{width:44px;height:44px;background:var(--org);display:grid;place-items:center;flex:none}
+h1{font:600 clamp(24px,3.4vw,36px)/1.08 "Source Serif 4",Georgia,serif;margin:0}
+header p{margin:2px 0 0;font-size:14px;opacity:.85}
+main{max-width:1400px;margin:0 auto;padding:16px 20px 32px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:20px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:500 14px Inter,sans-serif;border:0;background:transparent;color:var(--ink);padding:0 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+:root .seg button[aria-pressed=true]{background:#0b3d91}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--org);outline-offset:1px}
+select{font:15px Inter,sans-serif;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label.ck{display:inline-flex;gap:6px;align-items:center;font-size:14px;min-height:40px;cursor:pointer}
+#map{height:min(72vh,720px);min-height:420px;border:1px solid var(--line);border-radius:10px;background:var(--map)}
+.leaflet-container{background:var(--map);font:13px Inter,sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px;color:var(--mute);margin-top:8px}
+.ramp{display:flex;align-items:center;gap:6px}.ramp i{display:inline-block;width:26px;height:12px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid #fff}
+aside .card{background:var(--panel);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+aside h2{font:600 26px/1.1 "Source Serif 4",Georgia,serif;margin:0 0 2px}
+.kind{font-size:13px;color:var(--mute);margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi b{display:block;font:600 28px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.hi b{color:var(--org)}
+.rows{margin-top:14px;display:grid;gap:6px}
+.row{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:13px}
+.row .t{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.row .t i{display:block;height:100%}
+.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.cmp{font-size:13px;color:var(--mute);margin-top:12px}
+h3{font:600 15px Inter,sans-serif;margin:0 0 8px}
+.tbl{max-height:420px;overflow:auto;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{position:sticky;top:0;background:var(--panel);text-align:right;font-weight:600;font-size:12px;color:var(--mute);padding:6px 6px;cursor:pointer;user-select:none}
+th:first-child,td:first-child{text-align:left}
+td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+tr.sel td{background:light-dark(#fff1dc,#3a2a10)}
+tbody tr{cursor:pointer}
+.notes{max-width:1400px;margin:0 auto;padding:0 20px 40px;font-size:14px;color:var(--mute)}
+.notes h3{color:var(--ink)}
+.notes ul{padding-left:18px;margin:6px 0}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--mute);z-index:500;pointer-events:none}
+.mapwrap{position:relative}
+.leaflet-tooltip{font:13px Inter,sans-serif}
+.delta{font-size:13px;margin-top:10px}.up{color:light-dark(#1a7f37,#6fdd8b)}.down{color:light-dark(#b42318,#ff8a80)}
+.spark{display:block;width:100%;height:56px;margin:6px 0 4px}
+.hrow{display:grid;grid-template-columns:6.5em 1fr;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.hrow span:last-child{color:var(--mute)}
+.leaflet-tile-pane{filter:light-dark(none,brightness(.65) invert(1) contrast(.9) hue-rotate(180deg) saturate(.4))}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<div class="sign" aria-hidden="true"><svg width="30" height="27" viewBox="0 0 30 27"><path d="M15 1 29 26H1Z" fill="#1f4fc4"/></svg></div>
+<div><h1>Punkty schronienia w województwie śląskim</h1>
+<p id="sub">KW PSP / WCZK · dane KG PSP z dane.gov.pl</p></div>
+</div></header>
+
+<main>
+<section>
+<div class="bar">
+<div class="seg" role="group" aria-label="Podział">
+<button id="lv-woj" aria-pressed="false">Województwo</button><button id="lv-pow" aria-pressed="true">Powiaty</button><button id="lv-gm" aria-pressed="false">Gminy</button>
+</div>
+<select id="metric" aria-label="Wskaźnik na mapie">
+<option value="per10k">Punkty na 10 tys. mieszkańców</option>
+<option value="n">Liczba punktów</option>
+<option value="perkm">Punkty na 10 km²</option>
+</select>
+<label class="ck"><input type="checkbox" id="showPts" checked> Pokaż punkty</label>
+</div>
+<div class="mapwrap"><div id="map" aria-label="Mapa województwa śląskiego"></div><div id="load">Wczytywanie danych…</div></div>
+<div class="legend" id="legend"></div>
+</section>
+
+<aside>
+<div class="card" id="detail"></div>
+<div class="card" id="hist"></div>
+<div class="card">
+<h3 id="tblTitle">Ranking jednostek</h3>
+<div class="tbl"><table id="tbl"><thead><tr><th data-k="name">Jednostka</th><th data-k="n">Punkty</th><th data-k="pop">Ludność</th><th data-k="per10k">Na 10 tys.</th></tr></thead><tbody></tbody></table></div>
+</div>
+</aside>
+</main>
+
+<section class="notes">
+<h3>Skąd są dane i czego nie ma</h3>
+<ul>
+<li>Punkty: „Punkty schronienia — dane CSV”, Komenda Główna PSP, <a href="https://dane.gov.pl/pl/dataset/28058">dane.gov.pl</a>, stan na <span id="dd">–</span>. W całej Polsce <span id="dpl">–</span> rekordów, w śląskim <span id="draw">–</span>. Dane są pobierane automatycznie raz w tygodniu.</li>
+<li>Wszystkie rekordy to „Miejsce ochronne” (rodzaj: „Obiekt ochrony ludności”). Pole „Opis ogólny” jest puste w całym zbiorze, nie ma też pojemności ani podziału na budowle ochronne, schrony i ukrycia.</li>
+<li>Gmina punktu jest przypisana na podstawie współrzędnych i granic PRG (GUGiK), a nie pola „Gmina” ze źródła, bo część rekordów ma tam „Nieznana” lub gminę sąsiednią. Punkty z błędnymi współrzędnymi (poza województwem) są pomijane: <span id="dout">–</span>.</li>
+<li id="dnone"></li>
+<li>Ludność: Eurostat/GISCO LAU 2024 (dane GUS, stan na 1.01.2024 r.).</li>
+<li>Podkład mapy: © współtwórcy OpenStreetMap. Historia zmian: <a href="data/history.json">history.json</a>, szczegóły poszczególnych tygodni w katalogu <a href="https://github.com/Michal-Kon/PS/tree/main/data/changes">data/changes</a>.</li>
+</ul>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=0)=>v==null||!isFinite(v)?'–':v.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ACC=['Na żądanie','Całodobowa','Określone godziny'];
+const ACOL=['#7a6fd0','#0b3d91','#f39200'];
+const RAMP=['#e3ecf5','#b9d0e8','#86afd8','#5288c2','#2a62a6','#0b3d91'];
+let G,P,W,PTS,META,HIST=[],units={},level='pow',metric='per10k',selected=null,map,geoLayer,ptsLayer,wojLayer,sortK='per10k',sortD=-1;
+
+const pd=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||'');return m?`${+m[3]}.${+m[2]}.${m[1]}`:(d||'–')};
+const get=f=>fetch('data/'+f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(f+': '+r.status);return r.json()});
+Promise.all([get('gminy.json'),get('powiaty.json'),get('woj.json'),get('points.json'),get('history.json').catch(()=>[])]).then(([g,p,w,pts,h])=>{
+  G=g;P=p;W=w;PTS=pts.points;META=pts;HIST=h;
+  $('#dd').textContent=pd(pts.date);$('#sub').textContent='KW PSP / WCZK · dane KG PSP z dane.gov.pl, stan na '+pd(pts.date);
+  $('#dpl').textContent=fmt(pts.total_pl);$('#draw').textContent=fmt(pts.raw);$('#dout').textContent=fmt(pts.outside);
+  build();init();renderHistory();$('#load').remove();
+  const none=G.features.filter(f=>!units[f.properties.kod].n).map(f=>f.properties.nazwa).sort((a,b)=>a.localeCompare(b,'pl'));
+  $('#dnone').textContent=none.length?`Gminy bez ani jednego punktu w zbiorze (${none.length}): ${none.join(', ')}.`:'Każda gmina ma co najmniej jeden punkt.';
+}).catch(e=>{$('#load').textContent='Nie udało się wczytać danych: '+e.message});
+
+function area(f){ // km2, spherical approx
+  const R=6371,rad=Math.PI/180;let A=0;
+  const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+  for(const poly of polys)poly.forEach((ring,ri)=>{let s=0;for(let i=0;i<ring.length-1;i++){const[a,b]=ring[i],[c,d]=ring[i+1];s+=(c-a)*rad*(2+Math.sin(b*rad)+Math.sin(d*rad))}A+=(ri?-1:1)*Math.abs(s*R*R/2)});
+  return A;
+}
+function mk(kod,name,kind,f){return units[kod]={kod,name,kind,n:0,acc:[0,0,0],pop:0,km2:f?area(f):0,f}}
+function build(){
+  const powName={};
+  P.features.forEach(f=>{const k=f.properties.kod;powName[k]=f.properties.nazwa;mk(k,f.properties.nazwa,f.properties.grodzki?'miasto na prawach powiatu':'powiat',f)});
+  G.features.forEach(f=>{const p=f.properties;const u=mk(p.kod,p.nazwa,p.rodzaj,f);u.pop=p.pop||0;u.parent=p.kod.slice(0,4)});
+  mk('24','województwo śląskie','województwo',W.features[0]);
+  G.features.forEach(f=>{const u=units[f.properties.kod];units[u.parent].pop+=u.pop;units['24'].pop+=u.pop});
+  for(const p of PTS){const g=units[p[3]];if(!g)continue;for(const u of [g,units[g.parent],units['24']]){u.n++;u.acc[p[2]]++}}
+  for(const u of Object.values(units)){u.per10k=u.pop?u.n/u.pop*1e4:null;u.perkm=u.km2?u.n/u.km2*10:null}
+}
+function list(){return Object.values(units).filter(u=>level==='woj'?u.kod.length===2:level==='pow'?u.kod.length===4:u.kod.length===7)}
+function breaks(){
+  const vals=Object.values(units).filter(u=>u.kod.length===(level==='gm'?7:4)).map(u=>u[metric]).filter(v=>v!=null).sort((a,b)=>a-b);
+  const q=[];for(let i=1;i<RAMP.length;i++)q.push(vals[Math.floor(i/RAMP.length*(vals.length-1))]);return q;
+}
+let BR=[];
+function col(v){if(v==null)return '#ccc';let i=0;while(i<BR.length&&v>BR[i])i++;return RAMP[i]}
+function init(){
+  map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true,minZoom:7});
+  map.attributionControl.setPrefix('').addAttribution('Granice: PRG/GUGiK · Punkty: KG PSP');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  wojLayer=L.geoJSON(W,{style:{color:'#0b3d91',weight:2.5,fill:false},interactive:false}).addTo(map);
+  map.fitBounds(wojLayer.getBounds(),{padding:[10,10]});
+  const rend=L.canvas({padding:.3});
+  const rz=()=>{const z=map.getZoom();return z<9?1.8:z<11?3.5:z<14?5:7};
+  ptsLayer=L.layerGroup(PTS.map(p=>L.circleMarker([p[0],p[1]],{renderer:rend,radius:rz(),weight:.4,color:'#fff',fillColor:ACOL[p[2]],fillOpacity:.9}).bindPopup(()=>popup(p))));
+  map.on('zoomend',()=>{const r=rz();ptsLayer.eachLayer(m=>m.setRadius(r));geoLayer.eachLayer(l=>l.setStyle&&l.setStyle({fillOpacity:fo()}))});
+  draw();ptsLayer.addTo(map);wojLayer.bringToFront();
+  select(units['24']);
+  ['woj','pow','gm'].forEach(l=>$('#lv-'+l).onclick=()=>{level=l;['woj','pow','gm'].forEach(x=>$('#lv-'+x).setAttribute('aria-pressed',x===l));draw();table();});
+  $('#metric').onchange=e=>{metric=e.target.value;sortK=metric;draw();table()};
+  $('#showPts').onchange=e=>e.target.checked?ptsLayer.addTo(map):ptsLayer.remove();
+  document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortD=sortK===k?-sortD:(k==='name'?1:-1);sortK=k;table()});
+  table();
+}
+function popup(p){const g=units[p[3]];return `<b>Miejsce ochronne</b><br>${p[4]?esc(p[4])+'<br>':''}gm. ${esc(g?g.name:'?')}<br>Dostępność: <b>${ACC[p[2]]}</b>${p[5]?'<br><small>'+esc(p[5])+'</small>':''}<br><a href="https://www.google.com/maps?q=${p[0]},${p[1]}" target="_blank" rel="noopener">Pokaż w Mapach Google</a>`}
+const fo=()=>map.getZoom()>=12?.25:.6; // przy dużym zbliżeniu widać ulice z podkładu OSM
+function draw(){
+  if(geoLayer)geoLayer.remove();
+  const src=level==='gm'?G:level==='pow'?P:W;BR=level==='woj'?[]:breaks();
+  geoLayer=L.geoJSON(src,{style:f=>{const u=units[f.properties.kod];return{color:level==='gm'?'#ffffff':'#ffffff',weight:level==='gm'?.8:1.4,fillColor:level==='woj'?'#b9d0e8':col(u[metric]),fillOpacity:fo()}},
+    onEachFeature:(f,l)=>{const u=units[f.properties.kod];l.bindTooltip(`<b>${esc(u.name)}</b><br>${fmt(u.n)} pkt · ${fmt(u.per10k,1)} na 10 tys.`,{sticky:true});l.on('click',()=>select(u))}}).addTo(map);
+  geoLayer.bringToBack();if(level==='gm'){const pl=L.geoJSON(P,{style:{color:'#0b3d91',weight:1.2,fill:false},interactive:false});geoLayer.addLayer(pl)}
+  legend();
+}
+function legend(){
+  const lab={per10k:'punkty na 10 tys. mieszk.',n:'liczba punktów',perkm:'punkty na 10 km²'}[metric];
+  const d=metric==='n'?0:1;
+  const ramp=level==='woj'?'':`<span class="ramp">${RAMP.map((c,i)=>`<i style="background:${c}" title="${i?'> '+fmt(BR[i-1],d):'≤ '+fmt(BR[0],d)}"></i>`).join('')}</span> <span>${lab}: ${fmt(BR[0],d)} … ${fmt(BR[BR.length-1],d)} (kwantyle)</span>`;
+  $('#legend').innerHTML=ramp+ACC.map((a,i)=>`<span><span class="dot" style="background:${ACOL[i]}"></span>${a}</span>`).join('');
+}
+function select(u){
+  selected=u;
+  const par=u.kod.length===7?units[u.parent]:null, woj=units['24'];
+  const bars=ACC.map((a,i)=>({a,v:u.acc[i],c:ACOL[i]}));
+  const mx=Math.max(1,...bars.map(b=>b.v));
+  let cmp='';
+  if(u.kod!=='24'){const ref=par||woj;const r=u.per10k&&ref.per10k?u.per10k/ref.per10k:null;cmp=r?`${r>=1?'Więcej':'Mniej'} punktów na mieszkańca niż średnio w ${par?'powiecie':'województwie'} (${fmt(ref.per10k,1)} na 10 tys.): ${fmt(r*100)}% średniej.`:''}
+  const peers=u.kod.length===7?Object.values(units).filter(x=>x.kod.length===7):u.kod.length===4?Object.values(units).filter(x=>x.kod.length===4):[];
+  let rank='';if(peers.length&&u.per10k!=null){const s=peers.filter(x=>x.per10k!=null).sort((a,b)=>b.per10k-a.per10k);rank=`Miejsce ${s.indexOf(u)+1} z ${s.length} pod względem punktów na 10 tys. mieszk.`}
+  $('#detail').innerHTML=`<h2>${esc(u.name)}</h2><div class="kind">${esc(u.kind)}${par?' · '+esc(par.name):''}</div>
+  <div class="kpis"><div class="kpi"><b>${fmt(u.n)}</b><span>punktów</span></div><div class="kpi hi"><b>${fmt(u.per10k,1)}</b><span>na 10 tys. mieszk.</span></div><div class="kpi"><b>${u.n?fmt(u.pop/u.n):'–'}</b><span>mieszk. na punkt</span></div></div>
+  <div class="rows">${bars.map(b=>`<div class="row"><span>${b.a}</span><span class="t"><i style="width:${b.v/mx*100}%;background:${b.c}"></i></span><em>${fmt(b.v)}</em></div>`).join('')}</div>
+  ${delta(u)}
+  <div class="cmp">Ludność ${fmt(u.pop)} · powierzchnia ${fmt(u.km2)} km²<br>${cmp} ${rank}</div>
+  ${u.kod!=='24'?'<div class="cmp"><a href="#" id="back">← całe województwo</a></div>':''}`;
+  const b=$('#back');if(b)b.onclick=e=>{e.preventDefault();select(woj);map.fitBounds(wojLayer.getBounds())};
+  if(u.f&&u.kod!=='24')map.fitBounds(L.geoJSON(u.f).getBounds(),{maxZoom:12,padding:[20,20]});
+  table();
+}
+function countAt(h,u){if(!h)return null;if(u.kod==='24')return h.total;let s=0;for(const k in h.gminy)if(k.startsWith(u.kod))s+=h.gminy[k];return s}
+function delta(u){
+  if(HIST.length<2)return '';
+  const a=HIST[HIST.length-2],b=HIST[HIST.length-1],d=countAt(b,u)-countAt(a,u);
+  return `<div class="delta">Zmiana od ${pd(a.date)}: <b class="${d>0?'up':d<0?'down':''}">${d>0?'+':''}${fmt(d)}</b> pkt</div>`;
+}
+function spark(vals){
+  if(vals.length<2)return '';
+  const W=300,H=56,mn=Math.min(...vals),mx=Math.max(...vals),rg=mx-mn||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*(W-8)+4).toFixed(1)},${(H-6-(v-mn)/rg*(H-12)).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Liczba punktów w kolejnych tygodniach"><polyline points="${pts}" fill="none" stroke="#f39200" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderHistory(){
+  const el=$('#hist');
+  if(!HIST.length){el.remove();return}
+  const last=HIST.slice(-8).reverse();
+  el.innerHTML=`<h3>Historia aktualizacji</h3>${spark(HIST.map(h=>h.total))}
+  ${last.map(h=>`<div class="hrow"><span>${pd(h.date)}</span><span><b style="color:var(--ink)">${fmt(h.total)}</b> pkt${h===HIST[0]?' · stan początkowy':` · +${fmt(h.added)} / −${fmt(h.removed)} / zm. ${fmt(h.changed)}`}</span></div>`).join('')}
+  <div class="cmp">Dane pobierane automatycznie co tydzień z dane.gov.pl. „+” nowe punkty, „−” usunięte, „zm.” zmieniony adres, położenie lub dostępność.</div>`;
+}
+function table(){
+  const rows=list().slice().sort((a,b)=>{const x=a[sortK],y=b[sortK];return sortK==='name'?sortD*x.localeCompare(y,'pl'):sortD*((x??-1)-(y??-1))});
+  $('#tblTitle').textContent={woj:'Województwo',pow:'Powiaty (36)',gm:'Gminy (167)'}[level]+' – kliknij, aby przybliżyć';
+  $('#tbl tbody').innerHTML=rows.map(u=>`<tr data-k="${u.kod}" class="${selected===u?'sel':''}"><td>${esc(u.name)}</td><td>${fmt(u.n)}</td><td>${fmt(u.pop)}</td><td>${fmt(u.per10k,1)}</td></tr>`).join('');
+  document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=()=>select(units[tr.dataset.k]));
+}
+}
+</script>
+</body>
+</html>
