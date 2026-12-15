@@ -150,8 +150,13 @@ tbody tr{cursor:pointer}
 .rf{margin-top:28px;padding-top:10px;border-top:1px solid var(--l);font-size:11px;color:var(--m)}
 @media print{body.rep-on>header,body.rep-on .tabs,body.rep-on .rctl,body.rep-on .notes,.noprint{display:none!important}body.rep-on{background:#fff}#view-rep{padding:0;max-width:none}#rep{box-shadow:none;padding:0;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rmap{max-height:105mm;width:auto;max-width:100%;display:block;margin:0 auto}.rh{flex-wrap:nowrap}#rep .pb{break-before:page}#rep section,.rkp{break-inside:avoid}@page{size:A4;margin:14mm}}
 #view-cmp{max-width:1400px;margin:0 auto;padding:16px 20px 32px;--c-ink:var(--ink);--c-mut:var(--mute);--c-grid:var(--line);--c-oth:light-dark(#b4bec8,#4f5d6b);--c-hi:#f39200;--c-bg:var(--bg);--a0:light-dark(#7a6fd0,#9d93ee);--a1:light-dark(#0b3d91,#4d8df5);--a2:#f39200}
-#rep{--c-ink:#121212;--c-mut:#5a6470;--c-grid:#e6ebef;--c-oth:#b9c2cb;--c-hi:#f39200;--c-bg:#fff;--a0:#7a6fd0;--a1:#0b3d91;--a2:#f39200}
+#rep,.cpng{--c-ink:#121212;--c-mut:#5a6470;--c-grid:#e6ebef;--c-oth:#b9c2cb;--c-hi:#f39200;--c-bg:#fff;--a0:#7a6fd0;--a1:#0b3d91;--a2:#f39200}
 .cch{display:block;width:100%;height:auto;margin:6px 0}
+.cpng{position:fixed;left:-20000px;top:0;width:1200px;color-scheme:light}
+.chd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.chd h3{margin-top:6px}
+.pngdl{position:relative}.pmenu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);padding:4px;min-width:250px;display:grid}
+.pmenu[hidden]{display:none!important}.pmenu button{font:14px Inter,sans-serif;text-align:left;background:none;border:0;color:var(--ink);padding:9px 12px;border-radius:6px;cursor:pointer;min-height:40px}.pmenu button:hover,.pmenu button:focus-visible{background:var(--panel)}
+.pngerr{font-size:12px;color:light-dark(#b42318,#ff8a80)}
 #view-cmp .cmap{max-width:500px;margin:0 auto}
 #view-cmp .card{background:var(--panel);border-radius:10px;padding:14px 16px;margin:0 0 16px}
 #view-cmp .sub{font-size:13px;color:var(--mute);margin:-4px 0 8px;max-width:90ch}
@@ -1124,23 +1129,85 @@ function cmpRender(){
   el.innerHTML=`<div class="sbar"><h2>Porównanie województw</h2><label>Wyróżnij: ${cFocSel('cFoc')}</label></div>
   <p class="snote">Stan na ${pd(CMP.d1)} · ${fmt(P.n)} punktów w Polsce · odczyty od ${pd(CMP.d0)} (${CMP.H.length}) · ludność: ${esc(L.zrodlo)}</p>
   <div class="ckp">${kp.map(([b,s,mm,c])=>`<div><b>${b}</b><span>${s} · <em>${cRank(mm,cmpFoc)}. miejsce</em></span><small>${c}</small></div>`).join('')}</div>
-  <div class="card cc"><h3>Kartogram i ranking</h3><div class="seg cseg" role="group" aria-label="Wskaźnik">${CMET.map(x=>`<button data-m="${x.k}" aria-pressed="${x.k===cmpMet}">${x.l}</button>`).join('')}</div>
+  <div class="card cc"><div class="chd"><h3>Kartogram i ranking</h3>${pngBtn('mapa')}</div><div class="seg cseg" role="group" aria-label="Wskaźnik">${CMET.map(x=>`<button data-m="${x.k}" aria-pressed="${x.k===cmpMet}">${x.l}</button>`).join('')}</div>
     <div class="c2"><div><div class="cmap">${cMapSvg(m)}</div>${cMapLeg(m)}</div><div>${cRankSvg(m,P[m.k])}${m.low?'<p class="sub">Mniej = lepiej.</p>':''}</div></div></div>
-  <div class="card cc"><h3>Dlaczego takie miejsce: gęstość zaludnienia</h3><p class="sub">Kropka to województwo, linia przerywana to trend krajowy (zależność liczby punktów na mieszkańca od gęstości zaludnienia, r = ${fmt(CMP.reg.r,2)}). Po prawej: o ile wynik jest wyższy lub niższy od trendu.</p>
+  <div class="card cc"><div class="chd"><h3>Dlaczego takie miejsce: gęstość zaludnienia</h3>${pngBtn('gestosc')}</div><p class="sub">Kropka to województwo, linia przerywana to trend krajowy (zależność liczby punktów na mieszkańca od gęstości zaludnienia, r = ${fmt(CMP.reg.r,2)}). Po prawej: o ile wynik jest wyższy lub niższy od trendu.</p>
     <div class="c2"><div>${cScatSvg()}</div><div>${cResSvg()}</div></div></div>
-  <div class="card cc"><h3>Struktura dostępności</h3><p class="sub">Kolejność według udziału punktów całodobowych. Liczby po prawej: całodobowe / określone godziny.</p>
+  <div class="card cc"><div class="chd"><h3>Struktura dostępności</h3>${pngBtn('dost')}</div><p class="sub">Kolejność według udziału punktów całodobowych. Liczby po prawej: całodobowe / określone godziny.</p>
     <div class="rlg">${['Całodobowa','Określone godziny','Na żądanie'].map((a,i)=>`<span><b style="background:${CACOL[i]}"></b>${a}</span>`).join('')}</div>${cAccSvg()}</div>
-  <div class="card cc"><h3>Rozkład w powiatach</h3><p class="sub">Cienka kreska to powiat (także miasto na prawach powiatu), gruba kreska to mediana. Po prawej: współczynnik Giniego ważony ludnością (0 = równy rozkład, im wyżej, tym większe nierówności) oraz odsetek mieszkańców w powiatach poniżej połowy średniej krajowej (${fmt(P.per10k/2,1)} na 10 tys.). Polska: Gini ${fmt(P.wg,2)}, poniżej ½: ${fmt(P.below,0)}%.</p>${cStripSvg()}</div>
-  <div class="card cc"><h3>Typy gmin: miejskie, miejsko-wiejskie i wiejskie</h3><p class="sub">Typ gminy z rejestru TERYT GUS.</p>${tyNote}
+  <div class="card cc"><div class="chd"><h3>Rozkład w powiatach</h3>${pngBtn('powiaty')}</div><p class="sub">Cienka kreska to powiat (także miasto na prawach powiatu), gruba kreska to mediana. Po prawej: współczynnik Giniego ważony ludnością (0 = równy rozkład, im wyżej, tym większe nierówności) oraz odsetek mieszkańców w powiatach poniżej połowy średniej krajowej (${fmt(P.per10k/2,1)} na 10 tys.). Polska: Gini ${fmt(P.wg,2)}, poniżej ½: ${fmt(P.below,0)}%.</p>${cStripSvg()}</div>
+  <div class="card cc"><div class="chd"><h3>Typy gmin: miejskie, miejsko-wiejskie i wiejskie</h3>${pngBtn('typy')}</div><p class="sub">Typ gminy z rejestru TERYT GUS.</p>${tyNote}
     <div class="c2"><div><h4>Punkty na 10 tys. mieszkańców</h4>${cPairSvg(t=>t.pop?t.n/t.pop*1e4:null,v=>fmt(v,1),'Punkty na 10 tys. wg typu gminy')}</div><div><h4>Odsetek gmin bez żadnego punktu</h4>${cPairSvg(t=>t.g?t.z/t.g*100:0,v=>fmt(v,1)+'%','Gminy bez punktów wg typu')}</div></div>
     <div class="c2"><div><h4>Udział typów gmin w liczbie punktów</h4><div class="rlg">${TYPO.map((r,i)=>`<span><b style="background:${CTCOL[i]}"></b>${TYPN[r].replace('gminy ','')}</span>`).join('')}</div>${cTypShareSvg()}</div><div><h4>Gminy wiejskie bez punktów</h4>${cRankSvg(CMEX[9],P.wies0)}<p class="sub">Mniej = lepiej.</p></div></div></div>
-  <div class="card cc"><h3>Dynamika liczby punktów</h3><p class="sub">Indeks: ${pd(CMP.d0)} = 100. Linia przerywana: Polska. Pozostałe województwa cienką linią (najedź, by zobaczyć nazwę).</p>${cDynSvg()}</div>
+  <div class="card cc"><div class="chd"><h3>Dynamika liczby punktów</h3>${pngBtn('dyn')}</div><p class="sub">Indeks: ${pd(CMP.d0)} = 100. Linia przerywana: Polska. Pozostałe województwa cienką linią (najedź, by zobaczyć nazwę).</p>${cDynSvg()}</div>
   <div class="c2 cc"><div class="card"><h3>Miejsca w rankingach</h3><p class="sub">1 = najlepszy wynik (przy gminach bez punktów i nierównościach: najniższa wartość).</p>${cPosTable()}</div>
     <div class="card"><h3>Komentarz</h3>${cText().map(s=>`<p>${esc(s)}</p>`).join('')}<p><button class="btn" id="cToRep">Raport do druku i eksportu</button></p></div></div>
   <p class="snote">Gmina punktu spoza woj. śląskiego jest ustalana na podstawie pól „Powiat” i „Gmina” z pliku źródłowego (w śląskim – ze współrzędnych). Bez przypisanej gminy: ${fmt(CMP.S.bez_gminy)} punktów. Liczba punktów w województwie według pola „Województwo” w pliku źródłowym, dlatego dla śląskiego może się różnić o kilka punktów od mapy.</p>`;
   el.querySelectorAll('.cseg button').forEach(b=>b.onclick=()=>{cmpMet=b.dataset.m;cmpRender()});
+  pngBind(el);
   $('#cFoc').onchange=e=>{cmpFoc=e.target.value;cmpRender()};
   $('#cToRep').onclick=()=>{rMode='cmp';rModeUI();$('#tab-rep').click();scrollTo(0,0)};
+}
+// ---------- pobieranie wykresów zakładki Porównanie jako PNG (zawsze białe tło, kolory jak w raporcie) ----------
+const LACC=[['#0b3d91','Całodobowa'],['#f39200','Określone godziny'],['#7a6fd0','Na żądanie']];
+const LTYP=[['#0b3d91','miejskie'],['#f39200','miejsko-wiejskie'],['#7a6fd0','wiejskie']];
+function cPngSpecs(){
+  const m=CMET.find(x=>x.k===cmpMet),P=CMP.P,f=CMP.W[cmpFoc],dd=`stan na ${pd(CMP.d1)}`;
+  const mapLeg=()=>{const c=cClasses(m),t=c.t.map(v=>fmt(v,1));return c.pal.map((p,i)=>[p,(i===0?'< '+t[0]:i===4?'> '+t[3]:t[i-1]+' – '+t[i])+(m.u||'')])};
+  return{
+    mapa:{t:`${{per10k:'Punkty schronienia na 10 tys. mieszkańców',per100:'Punkty schronienia na 100 km²',resid:'Wynik względem trendu gęstości zaludnienia',h24:'Udział punktów całodobowych',dyn:`Zmiana liczby punktów od ${pd(CMP.d0)}`,gm0:'Odsetek gmin bez punktów schronienia',pmed:'Mediana powiatów – punkty na 10 tys. mieszkańców'}[m.k]||m.l} – województwa, ${dd}`,f:'kartogram-ranking',fp:p=>p,m:m.k,c:[
+      {k:'kartogram',n:'Kartogram',s:()=>cMapSvg(m),l:mapLeg},
+      {k:'ranking',n:'Ranking',s:()=>cRankSvg(m,P[m.k])}]},
+    gestosc:{t:`Gęstość zaludnienia a punkty na 10 tys. mieszkańców, ${dd}`,f:'gestosc-zaludnienia',c:[
+      {k:'rozrzut',n:'Gęstość zaludnienia a punkty na 10 tys. (skale logarytmiczne, linia: trend krajowy)',s:cScatSvg},
+      {k:'trend',n:'Wynik względem trendu gęstości',s:cResSvg}]},
+    dost:{t:`Struktura dostępności punktów schronienia, ${dd}`,f:'struktura-dostepnosci',c:[{k:'dostepnosc',n:'',s:cAccSvg,l:()=>LACC}]},
+    powiaty:{t:`Punkty na 10 tys. mieszkańców w powiatach, ${dd}`,f:'rozklad-w-powiatach',c:[{k:'powiaty',n:'Kreska: powiat, gruba kreska: mediana. Po prawej: Gini ważony ludnością · mieszkańcy w powiatach poniżej ½ średniej krajowej',s:cStripSvg}]},
+    typy:{t:`Typy gmin – ${f.name} na tle Polski, ${dd}`,f:'typy-gmin',c:[
+      {k:'na-10-tys',n:'Punkty na 10 tys. mieszkańców',s:()=>cPairSvg(t=>t.pop?t.n/t.pop*1e4:null,v=>fmt(v,1),'Punkty na 10 tys. wg typu gminy')},
+      {k:'bez-punktow',n:'Odsetek gmin bez żadnego punktu',s:()=>cPairSvg(t=>t.g?t.z/t.g*100:0,v=>fmt(v,1)+'%','Gminy bez punktów wg typu')},
+      {k:'udzial',n:'Udział typów gmin w liczbie punktów',s:cTypShareSvg,l:()=>LTYP},
+      {k:'wiejskie',n:'Gminy wiejskie bez punktów',s:()=>cRankSvg(CMEX[9],P.wies0)}]},
+    dyn:{t:`Dynamika liczby punktów (indeks, ${pd(CMP.d0)} = 100), odczyty do ${pd(CMP.d1)}`,f:'dynamika',c:[{k:'dynamika',n:'Linia przerywana: Polska',s:cDynSvg}]}};
+}
+function pngBtn(id){const c=cPngSpecs()[id].c;
+  return `<span class="pngdl"><button type="button" class="btn sm" data-png="${id}"${c.length>1?` aria-haspopup="true" aria-expanded="false"`:''}>Pobierz PNG</button>${c.length>1?`<span class="pmenu" hidden>${[['all',c.length===2?c.map(x=>x.n).join(' i '):'Wszystkie wykresy razem'],...c.map(x=>[x.k,'Tylko: '+x.n.toLowerCase()])].map(([k,t],i)=>`<button type="button" data-png="${id}" data-part="${k}">${esc(i===0&&id==='mapa'?'Kartogram i ranking razem':t.length>60?t.slice(0,58)+'…':t)}</button>`).join('')}</span>`:''}</span>`}
+async function cPng(id,part){
+  const sp=cPngSpecs()[id],parts=part&&part!=='all'?sp.c.filter(x=>x.k===part):sp.c,S=2,PAD=32,GAP=40;
+  const box=document.createElement('div');box.className='cpng';document.body.appendChild(box);
+  try{
+    const cells=[];
+    for(const p of parts){box.innerHTML=p.s();const sv=box.querySelector('svg');const im=await svgPng(sv);
+      const bmp=await createImageBitmap(new Blob([im.data],{type:'image/png'}));cells.push({p,bmp,w:im.w,h:im.h,sub:parts.length>1||p.n?p.n:'',leg:p.l?p.l():null})}
+    const cols=cells.length>1?2:1,rows=[];for(let i=0;i<cells.length;i+=cols)rows.push(cells.slice(i,i+cols));
+    const colW=[0,1].map(j=>Math.max(0,...rows.map(r=>r[j]?r[j].w:0)));
+    const cellH=c=>(c.sub?24:0)+c.h+(c.leg?28:0),rowH=rows.map(r=>Math.max(...r.map(cellH)));
+    const W=Math.max(PAD*2+colW[0]+(cols>1?GAP+colW[1]:0),640),HEAD=66,FOOT=34,H=PAD+HEAD+rowH.reduce((a,b)=>a+b+16,0)+FOOT;
+    const cv=document.createElement('canvas');cv.width=W*S;cv.height=H*S;const x=cv.getContext('2d');x.scale(S,S);
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
+    x.fillStyle='#0b3d91';x.font='600 22px "Source Serif 4", Georgia, serif';x.fillText(sp.t,PAD,PAD+18);
+    x.fillStyle='#5a6470';x.font='13px Inter, sans-serif';x.fillText(`Wyróżnione województwo: ${CMP.W[cmpFoc].name} · Polska: ${fmt(CMP.P.n)} punktów`,PAD,PAD+42);
+    x.fillStyle='#0b3d91';x.fillRect(PAD,PAD+54,W-2*PAD,2);
+    let y=PAD+HEAD;
+    rows.forEach((r,ri)=>{let cx=PAD;r.forEach((c,j)=>{let cy=y;
+      if(c.sub){x.fillStyle='#121212';x.font='600 14px Inter, sans-serif';x.fillText(c.sub,cx,cy+15);cy+=24}
+      x.drawImage(c.bmp,cx,cy,c.w,c.h);cy+=c.h;
+      if(c.leg){let lx=cx;x.font='12px Inter, sans-serif';c.leg.forEach(([col,t])=>{const tw=x.measureText(t).width;if(lx+tw+22>cx+colW[j]){lx=cx;cy+=18}x.fillStyle=col;x.fillRect(lx,cy+8,11,11);x.fillStyle='#3a434d';x.fillText(t,lx+16,cy+18);lx+=tw+32})}
+      cx+=colW[j]+GAP});y+=rowH[ri]+16});
+    x.fillStyle='#5a6470';x.font='11px Inter, sans-serif';
+    x.fillText(`Źródło: punkty schronienia – KG PSP (dane.gov.pl), ${pd(CMP.d1)}; ludność – ${CMP.L.zrodlo.replace(/^GUS, /,'GUS, ')}. Opracowanie: KW PSP Katowice.`,PAD,H-14,W-2*PAD);
+    const one=part&&part!=='all',fn=`porownanie-${one?(sp.fp?sp.fp(part):sp.f+'-'+part):sp.f}${sp.m?'-'+sp.m:''}-${rFile({name:CMP.W[cmpFoc].name},CMP.d1)}.png`;
+    await new Promise(ok=>cv.toBlob(bl=>{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);ok()},'image/png'));
+  }finally{box.remove()}
+}
+function pngBind(el){
+  const close=()=>el.querySelectorAll('.pmenu').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')});
+  el.querySelectorAll('[data-png]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+    const menu=b.nextElementSibling&&b.nextElementSibling.classList.contains('pmenu')?b.nextElementSibling:null;
+    if(menu&&!b.dataset.part){const o=menu.hidden;close();menu.hidden=!o;b.setAttribute('aria-expanded',String(o));if(o)menu.querySelector('button').focus();return}
+    close();const main=b.closest('.pngdl').querySelector('button'),txt=main.textContent;main.disabled=true;main.textContent='Przygotowanie…';
+    cPng(b.dataset.png,b.dataset.part).catch(err=>{main.insertAdjacentHTML('afterend',`<span class="pngerr"> Nie udało się utworzyć obrazu: ${esc(err.message)}</span>`)}).finally(()=>{main.disabled=false;main.textContent=txt})});
+  document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 }
 // raport porównawczy (zakładka Raporty)
 function cRepRender(){
