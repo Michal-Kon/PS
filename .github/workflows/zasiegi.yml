@@ -40,14 +40,24 @@ jobs:
           ZASIEGI_CACHE: ${{ runner.temp }}/cache
         # w PR tylko próba na jednej gminie (Knurów), bez publikacji
         run: python scripts/zasiegi/licz_zasiegi.py ${{ github.event_name == 'pull_request' && '2405011' || '' }}
+      - name: Spakuj dane
+        if: github.event_name != 'pull_request'
+        run: (cd "$RUNNER_TEMP/zasiegi" && zip -q -9 "$RUNNER_TEMP/zasiegi-data.zip" *.json)
+      # kopia na wypadek błędu publikacji: można ją opublikować bez ponownego liczenia
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: zasiegi-data
+          path: ${{ runner.temp }}/zasiegi-data.zip
+          retention-days: 7
       - name: Opublikuj dane w wydaniu „zasiegi-dane”
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          cd "${{ runner.temp }}/zasiegi" && zip -q -9 "${{ runner.temp }}/zasiegi-data.zip" *.json
           gh release view zasiegi-dane >/dev/null 2>&1 || gh release create zasiegi-dane --title "Dane zasięgów 5 minut" --notes "Plik zasiegi-data.zip tworzy automat „Zasięgi 5 minut”. Nie usuwać: strona pobiera go przy publikacji." --latest=false
-          gh release upload zasiegi-dane "${{ runner.temp }}/zasiegi-data.zip" --clobber
+          gh release upload zasiegi-dane "$RUNNER_TEMP/zasiegi-data.zip" --clobber
 
   deploy:
     needs: licz
