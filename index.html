@@ -149,6 +149,23 @@ tbody tr{cursor:pointer}
 .rband{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px dashed #c0392b;border-radius:8px;padding:12px 16px}.rband span{font-size:13px;color:var(--m)}
 .rf{margin-top:28px;padding-top:10px;border-top:1px solid var(--l);font-size:11px;color:var(--m)}
 @media print{body.rep-on>header,body.rep-on .tabs,body.rep-on .rctl,body.rep-on .notes,.noprint{display:none!important}body.rep-on{background:#fff}#view-rep{padding:0;max-width:none}#rep{box-shadow:none;padding:0;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rmap{max-height:105mm;width:auto;max-width:100%;display:block;margin:0 auto}.rh{flex-wrap:nowrap}#rep .pb{break-before:page}#rep section,.rkp{break-inside:avoid}@page{size:A4;margin:14mm}}
+#view-cmp{max-width:1400px;margin:0 auto;padding:16px 20px 32px;--c-ink:var(--ink);--c-mut:var(--mute);--c-grid:var(--line);--c-oth:light-dark(#b4bec8,#4f5d6b);--c-hi:#f39200;--c-bg:var(--bg);--a0:light-dark(#7a6fd0,#9d93ee);--a1:light-dark(#0b3d91,#4d8df5);--a2:#f39200}
+#rep{--c-ink:#121212;--c-mut:#5a6470;--c-grid:#e6ebef;--c-oth:#b9c2cb;--c-hi:#f39200;--c-bg:#fff;--a0:#7a6fd0;--a1:#0b3d91;--a2:#f39200}
+.cch{display:block;width:100%;height:auto;margin:6px 0}
+#view-cmp .cmap{max-width:500px;margin:0 auto}
+#view-cmp .card{background:var(--panel);border-radius:10px;padding:14px 16px;margin:0 0 16px}
+#view-cmp .sub{font-size:13px;color:var(--mute);margin:-4px 0 8px;max-width:90ch}
+#view-cmp h4{font:600 13px Inter,sans-serif;margin:10px 0 2px;color:var(--mute)}
+#view-cmp .card p{max-width:90ch}
+.c2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+@media(max-width:900px){.c2{grid-template-columns:minmax(0,1fr)}}
+.c2>.card{margin:0}.c2.cc{margin-bottom:16px}
+.ckp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 16px}
+.ckp div{background:var(--panel);border-radius:10px;padding:12px 14px;border-top:3px solid #f39200}
+.ckp b{display:block;font:600 28px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.ckp span,.ckp small{display:block;font-size:13px;color:var(--mute)}.ckp em{font-style:normal;font-weight:600;color:var(--ink)}
+.cseg{flex-wrap:wrap;margin-bottom:10px;border-radius:8px}.cseg button{min-height:40px}
+table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right}table.cpos tbody tr{cursor:default}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -165,7 +182,7 @@ tbody tr{cursor:pointer}
 </div></header>
 
 <nav class="tabs" role="tablist" aria-label="Widok">
-<div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button><button role="tab" id="tab-rep" aria-selected="false" aria-controls="view-rep">Raporty</button></div>
+<div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button><button role="tab" id="tab-cmp" aria-selected="false" aria-controls="view-cmp">Porównanie</button><button role="tab" id="tab-rep" aria-selected="false" aria-controls="view-rep">Raporty</button></div>
 </nav>
 
 <main id="view-map" role="tabpanel" aria-labelledby="tab-map">
@@ -212,10 +229,12 @@ tbody tr{cursor:pointer}
 <div class="t5"><div><h4>Największy przyrost</h4><table id="t5up"></table></div><div><h4>Największy spadek</h4><table id="t5down"></table></div></div></div>
 </section>
 
+<section id="view-cmp" class="cmpv" role="tabpanel" aria-labelledby="tab-cmp" hidden></section>
+
 <section id="view-rep" role="tabpanel" aria-labelledby="tab-rep" hidden>
 <div class="rctl">
-<span class="seg" role="group" aria-label="Rodzaj raportu"><button id="rm-stat" aria-pressed="true">Raport statystyczny</button><button id="rm-err" aria-pressed="false">Błędy i braki</button></span>
-<label>Zakres: <select id="rUnit" aria-label="Jednostka raportu"></select></label>
+<span class="seg" role="group" aria-label="Rodzaj raportu"><button id="rm-stat" aria-pressed="true">Raport statystyczny</button><button id="rm-err" aria-pressed="false">Błędy i braki</button><button id="rm-cmp" aria-pressed="false">Porównanie województw</button></span>
+<label id="rUnitL">Zakres: <select id="rUnit" aria-label="Jednostka raportu"></select></label>
 <span class="seg" id="rPer" role="group" aria-label="Okres raportu"><button id="rp-all" aria-pressed="true">Cała historia</button><button id="rp-m" aria-pressed="false">Ostatni miesiąc</button><button id="rp-q" aria-pressed="false">Ostatni kwartał</button><button id="rp-od" aria-pressed="false">Od–do</button></span>
 <span id="rOd" hidden><label>od <select id="rFrom" aria-label="Początek okresu"></select></label> <label>do <select id="rTo" aria-label="Koniec okresu"></select></label></span>
 <span class="sp"></span>
@@ -231,7 +250,7 @@ tbody tr{cursor:pointer}
 <li>Wszystkie rekordy to „Miejsce ochronne” (rodzaj: „Obiekt ochrony ludności”). Pole „Opis ogólny” jest puste w całym zbiorze, nie ma też pojemności ani podziału na budowle ochronne, schrony i ukrycia.</li>
 <li>Gmina punktu jest przypisana na podstawie współrzędnych i granic PRG (GUGiK), a nie pola „Gmina” ze źródła, bo część rekordów ma tam „Nieznana” lub gminę sąsiednią. Punkty z błędnymi współrzędnymi (poza województwem) są pomijane: <span id="dout">–</span>.</li>
 <li id="dnone"></li>
-<li>Ludność: Eurostat/GISCO LAU 2024 (dane GUS, stan na 1.01.2024 r.).</li>
+<li>Ludność: Eurostat/GISCO LAU 2024 (dane GUS, stan na 1.01.2024 r.). Zakładka „Porównanie”: ludność gmin i powiatów całej Polski z Banku Danych Lokalnych GUS (<a href="data/pl/ludnosc.json">ludnosc.json</a>), typy gmin z rejestru TERYT GUS, zestawienie punktów dla całej Polski w katalogu <a href="https://github.com/Michal-Kon/PS/tree/main/data/pl">data/pl</a>.</li>
 <li>Podkład mapy: © współtwórcy OpenStreetMap. Historia zmian: <a href="data/history.json">history.json</a>, szczegóły poszczególnych tygodni w katalogu <a href="https://github.com/Michal-Kon/PS/tree/main/data/changes">data/changes</a>.</li>
 </ul>
 </section>
@@ -458,16 +477,17 @@ function tabs(){
   $('#stUnit').innerHTML=`<option value="24">województwo śląskie</option><optgroup label="Powiaty">${pw.map(u=>`<option value="${u.kod}">${esc(u.name)}</option>`).join('')}</optgroup><optgroup label="Gminy">${gm.map(u=>`<option value="${u.kod}">${esc(u.name)}${units[u.parent].name!==u.name?' ('+esc(units[u.parent].name)+')':''}</option>`).join('')}</optgroup>`;
   $('#stUnit').onchange=e=>select(units[e.target.value]);
   rInit();
-  const V={map:['#view-map','#tab-map',''],stats:['#view-stats','#tab-stats','#statystyki'],rep:['#view-rep','#tab-rep','#raporty']};
+  const V={map:['#view-map','#tab-map',''],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty']};
   const show=v=>{const was=statsOn;statsOn=v==='stats';
     for(const k in V){$(V[k][0]).hidden=k!==v;$(V[k][1]).setAttribute('aria-selected',k===v)}
     document.body.classList.toggle('rep-on',v==='rep');
     if(v==='stats')stats();
+    else if(v==='cmp')cmpView();
     else if(v==='rep'){if(selected)RP.kod=selected.kod;rShow()}
     else{map.invalidateSize();if(selected&&selected.kod!=='24')map.fitBounds(L.geoJSON(selected.f).getBounds(),{maxZoom:12,padding:[20,20]});else home()}
     const hh=v==='rep'&&rMode==='err'?'#bledy':V[v][2];if(location.hash!==hh)history.replaceState(null,'',hh||location.pathname)};
-  $('#tab-map').onclick=()=>show('map');$('#tab-stats').onclick=()=>show('stats');$('#tab-rep').onclick=()=>show('rep');
-  if(location.hash==='#statystyki')show('stats');else if(location.hash==='#raporty')show('rep');else if(location.hash==='#bledy'){rMode='err';rModeUI();show('rep')}
+  $('#tab-map').onclick=()=>show('map');$('#tab-stats').onclick=()=>show('stats');$('#tab-rep').onclick=()=>show('rep');$('#tab-cmp').onclick=()=>show('cmp');
+  if(location.hash==='#statystyki')show('stats');else if(location.hash==='#porownanie')show('cmp');else if(location.hash==='#raporty')show('rep');else if(location.hash==='#bledy'){rMode='err';rModeUI();show('rep')}
 }
 // ---------- zakładka Raporty ----------
 const RP={kod:'24',per:'all',from:0,to:0};
@@ -658,7 +678,7 @@ function rInit(){
   const dl=HIST.map((h,i)=>`<option value="${i}">${pd(h.date)}</option>`).join('');$('#rFrom').innerHTML=dl;$('#rTo').innerHTML=dl;
   RP.to=HIST.length-1;$('#rTo').value=RP.to;
   $('#rUnit').onchange=e=>{RP.kod=e.target.value;rShow()};
-  ['stat','err'].forEach(m=>$('#rm-'+m).onclick=()=>{rMode=m;rModeUI();rShow()});
+  ['stat','err','cmp'].forEach(m=>$('#rm-'+m).onclick=()=>{rMode=m;rModeUI();rShow()});
   ['all','m','q','od'].forEach(p=>$('#rp-'+p).onclick=()=>{RP.per=p;rPeriodUI();rRender()});
   $('#rFrom').onchange=e=>{RP.from=+e.target.value;rRender()};$('#rTo').onchange=e=>{RP.to=+e.target.value;rRender()};
   $('#rPrint').onclick=()=>window.print();
@@ -666,9 +686,9 @@ function rInit(){
   rModeUI();
 }
 function rFile(u,d){return u.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'-')+'-'+d}
-function rModeUI(){['stat','err'].forEach(m=>$('#rm-'+m).setAttribute('aria-pressed',rMode===m));$('#rPer').hidden=rMode==='err';if(rMode==='err')$('#rOd').hidden=true;else rPeriodUI();
+function rModeUI(){['stat','err','cmp'].forEach(m=>$('#rm-'+m).setAttribute('aria-pressed',rMode===m));$('#rPer').hidden=rMode!=='stat';$('#rUnitL').hidden=rMode==='cmp';if(rMode!=='stat')$('#rOd').hidden=true;else rPeriodUI();
   const h=rMode==='err'?'#bledy':'#raporty';if(!$('#view-rep').hidden&&location.hash!==h)history.replaceState(null,'',h)}
-function rShow(){if(rMode==='err'){$('#rep').innerHTML='<p class="rn">Wczytywanie raportu błędów…</p>';getErr().then(eRender).catch(e=>{$('#rep').innerHTML='<p>Nie udało się wczytać raportu błędów: '+esc(e.message)+'</p>'})}else rRender()}
+function rShow(){if(rMode==='cmp')return cRepRender();if(rMode==='err'){$('#rep').innerHTML='<p class="rn">Wczytywanie raportu błędów…</p>';getErr().then(eRender).catch(e=>{$('#rep').innerHTML='<p>Nie udało się wczytać raportu błędów: '+esc(e.message)+'</p>'})}else rRender()}
 function withXlsx(fill,name,csvTab){
   const b=$('#rXls');
   const go=()=>{const wb=XLSX.utils.book_new(),used=new Set(),add=(rows,nm,w)=>{let n=nm||'Arkusz',i=2;while(used.has(n))n=nm.slice(0,28)+' '+i++;used.add(n);const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};fill(add);XLSX.writeFile(wb,name+'.xlsx')};
@@ -679,6 +699,7 @@ function withXlsx(fill,name,csvTab){
   document.head.appendChild(s);
 }
 function rExcel(){
+  if(rMode==='cmp')return cExcel();
   if(rMode==='err'){if(RP.lastE)eExcel(fill=>withXlsx(fill,'bledy-'+rFile(RP.lastE.u,ERR.date),'#eTab'));return}
   const R=RP.last;if(!R)return;
   withXlsx(add=>{
@@ -834,7 +855,7 @@ async function rDocx(){
   return D.Packer.toBlob(doc);
 }
 function rWord(){
-  const b=$('#rDoc'),name=rMode==='err'&&RP.lastE?'bledy-'+rFile(RP.lastE.u,ERR.date):RP.last?'raport-'+rFile(RP.last.u,RP.last.he.date):'raport';
+  const b=$('#rDoc'),name=rMode==='cmp'&&CMP?'porownanie-wojewodztw-'+CMP.d1:rMode==='err'&&RP.lastE?'bledy-'+rFile(RP.lastE.u,ERR.date):RP.last?'raport-'+rFile(RP.last.u,RP.last.he.date):'raport';
   const run=()=>{b.disabled=true;b.textContent='Przygotowanie…';rDocx().then(bl=>{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name+'.docx';document.body.appendChild(a);a.click();a.remove()})
     .catch(e=>{$('#rep').insertAdjacentHTML('afterbegin',`<p class="rn noprint">Nie udało się utworzyć pliku Word: ${esc(e.message)}</p>`)}).finally(()=>{b.disabled=false;b.textContent='Eksport do Worda'})};
   if(window.docx)return run();
@@ -914,6 +935,252 @@ function table(){
   $('#tbl tbody').innerHTML=rows.map(u=>`<tr data-k="${u.kod}" class="${selected===u?'sel':''}"><td>${esc(u.name)}</td><td>${fmt(u.n)}</td><td>${fmt(u.pop)}</td><td>${fmt(u.per10k,1)}</td></tr>`).join('');
   document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=()=>select(units[tr.dataset.k]));
 }
+// ---------- zakładka Porównanie (województwa, cała Polska) ----------
+// Dane: data/pl/*.json (cotygodniowe zestawienie dla całej Polski, TERYT, ludność GUS, granice).
+// Wykresy to SVG z kolorami z własności CSS (--c-*), więc działają w trybie jasnym i ciemnym,
+// a w raporcie (biała kartka) zawsze w wersji jasnej.
+let CMP=null,cmpFoc='24',cmpMet='per10k',CWIDE=1100,CNAR=560; // szerokość wykresów (viewBox): zakładka / raport
+const TYPN={'1':'gminy miejskie','3':'gminy miejsko-wiejskie','2':'gminy wiejskie'},TYPO=['1','3','2'];
+const CMET=[
+  {k:'per10k',l:'Na 10 tys. mieszkańców',d:2},
+  {k:'per100',l:'Na 100 km²',d:1},
+  {k:'resid',l:'Ponad trend gęstości',u:'%',d:1,div:1},
+  {k:'h24',l:'% całodobowych',u:'%',d:1},
+  {k:'dyn',l:'Zmiana w okresie',u:'%',d:1,div:1},
+  {k:'gm0',l:'% gmin bez punktów',u:'%',d:1,low:1},
+  {k:'pmed',l:'Mediana powiatów',d:1}];
+const CMEX=[...CMET,{k:'wg',l:'Nierówność między powiatami (Gini ważony)',d:2,low:1},{k:'below',l:'Mieszkańcy w powiatach poniżej ½ średniej krajowej',u:'%',d:1,low:1},{k:'wies0',l:'% gmin wiejskich bez punktów',u:'%',d:1,low:1}];
+const getCmp=()=>CMP?Promise.resolve(CMP):Promise.all(['teryt','ludnosc','stan','historia','granice_woj'].map(f=>get('pl/'+f+'.json'))).then(([T,L,S,H,B])=>{CMP={T,L,S,H,B};cmpCalc();return CMP});
+function wgini(xs,ws){const T=ws.reduce((a,b)=>a+b,0),mu=xs.reduce((s,x,i)=>s+x*ws[i],0)/T;let s=0;for(let i=0;i<xs.length;i++)for(let j=0;j<xs.length;j++)s+=ws[i]*ws[j]*Math.abs(xs[i]-xs[j]);return mu?s/(2*T*T*mu):0}
+function cmpCalc(){
+  const {T,L,S,H}=CMP,W={},K=Object.keys(T.woj).sort();
+  const gmOk=Object.keys(L.gm||{}).length>=.95*Object.keys(T.gm).length;
+  const popPow=k=>L.pow[k]||0;
+  const P={n:0,pop:0,area:0,acc:[0,0,0]};
+  K.forEach(w=>{const a=S.woj[w]||[0,0,0],n=a[0]+a[1]+a[2],pows=Object.keys(T.pow).filter(k=>k.startsWith(w)),pop=pows.reduce((s,k)=>s+popPow(k),0),area=T.woj[w][1];
+    W[w]={kod:w,name:T.woj[w][0],n,acc:a,pop,area,pows};P.n+=n;P.pop+=pop;P.area+=area;a.forEach((v,i)=>P.acc[i]+=v)});
+  P.per10k=P.n/P.pop*1e4;P.per100=P.n/P.area*100;P.h24=P.acc[1]/P.n*100;
+  // powiaty
+  const allPw=[];
+  K.forEach(w=>{const v=W[w],xs=[],ws=[];v.pw=v.pows.map(k=>{const n=tot(S.pow[k]||0),p=popPow(k),x=p?n/p*1e4:0;xs.push(x);ws.push(p);allPw.push([x,p]);return[k,x,n,p]});
+    v.pmed=med(xs);v.wg=wgini(xs,ws);v.below=ws.reduce((s,p,i)=>xs[i]<P.per10k/2?s+p:s,0)/v.pop*100});
+  P.pmed=med(allPw.map(a=>a[0]));P.wg=wgini(allPw.map(a=>a[0]),allPw.map(a=>a[1]));P.below=allPw.reduce((s,[x,p])=>x<P.per10k/2?s+p:s,0)/P.pop*100;
+  // gminy wg typu
+  const ty=()=>Object.fromEntries(TYPO.map(r=>[r,{g:0,z:0,n:0,pop:0}]));P.ty=ty();
+  K.forEach(w=>{W[w].ty=ty()});
+  for(const k in T.gm){const r=k[6],w=k.slice(0,2),n=S.gm[k]||0,p=(L.gm||{})[k]||0;for(const t of[W[w].ty[r],P.ty[r]]){t.g++;t.n+=n;t.pop+=p;if(!n)t.z++}}
+  K.forEach(w=>{const v=W[w],g=Object.values(v.ty);v.gm0=g.reduce((s,t)=>s+t.z,0)/g.reduce((s,t)=>s+t.g,0)*100;v.wies0=v.ty['2'].g?v.ty['2'].z/v.ty['2'].g*100:0;
+    v.tyPop=gmOk||Object.keys(T.gm).filter(k=>k.startsWith(w)).every(k=>(L.gm||{})[k])});
+  {const g=Object.values(P.ty);P.gm0=g.reduce((s,t)=>s+t.z,0)/g.reduce((s,t)=>s+t.g,0)*100;P.wies0=P.ty['2'].z/P.ty['2'].g*100;P.tyPop=gmOk}
+  // wskaźniki podstawowe, trend gęstości (regresja log–log), dynamika
+  K.forEach(w=>{const v=W[w];v.per10k=v.n/v.pop*1e4;v.per100=v.n/v.area*100;v.dens=v.pop/v.area;v.h24=v.acc[1]/v.n*100;v.godz=v.acc[2]/v.n*100;v.zad=v.acc[0]/v.n*100});
+  const xs=K.map(w=>Math.log(W[w].dens)),ys=K.map(w=>Math.log(W[w].per10k)),mx=mean(xs),my=mean(ys);
+  const b=xs.reduce((s,x,i)=>s+(x-mx)*(ys[i]-my),0)/xs.reduce((s,x)=>s+(x-mx)**2,0),a=my-b*mx;
+  const r=xs.reduce((s,x,i)=>s+(x-mx)*(ys[i]-my),0)/Math.sqrt(xs.reduce((s,x)=>s+(x-mx)**2,0)*ys.reduce((s,y)=>s+(y-my)**2,0));
+  CMP.reg={a,b,r};
+  K.forEach(w=>{const v=W[w];v.exp=Math.exp(a+b*Math.log(v.dens));v.resid=(v.per10k/v.exp-1)*100});
+  P.resid=0;
+  const h0=H[0],h1=H.at(-1);
+  K.forEach(w=>{const v=W[w];v.ser=H.map(h=>tot(h.woj[w]||0));v.dyn=v.ser[0]?(v.ser.at(-1)/v.ser[0]-1)*100:0});
+  P.ser=H.map(h=>Object.values(h.woj).reduce((s,a)=>s+tot(a),0));P.dyn=(P.ser.at(-1)/P.ser[0]-1)*100;
+  CMP.W=W;CMP.P=P;CMP.K=K;CMP.d0=h0.date;CMP.d1=h1.date;
+}
+const cVal=(m,v)=>v[m.k];
+function cRank(m,w){const {W,K}=CMP,x=W[w][m.k];return K.filter(k=>m.low?W[k][m.k]<x-1e-9:W[k][m.k]>x+1e-9).length+1}
+const cSort=m=>CMP.K.slice().sort((a,b)=>m.low?CMP.W[a][m.k]-CMP.W[b][m.k]:CMP.W[b][m.k]-CMP.W[a][m.k]);
+const cf=(m,x)=>(m.div&&x>0?'+':'')+fmt(x,m.d)+(m.u||'');
+const CSEQ=['#e3ecf5','#b9d0e8','#86afd8','#5288c2','#0b3d91'],CDIV=['#b42318','#eea39c','#e6e9ec','#86afd8','#0b3d91'];
+function cClasses(m){const v=CMP.K.map(k=>CMP.W[k][m.k]);
+  if(m.div){const mx=Math.max(...v.map(Math.abs))||1,t=[-mx*.5,-mx*.1,mx*.1,mx*.5];return{c:x=>CDIV[x<t[0]?0:x<t[1]?1:x<=t[2]?2:x<=t[3]?3:4],t,pal:CDIV}}
+  const s=v.slice().sort((a,b)=>a-b),q=[.2,.4,.6,.8].map(p=>s[Math.floor(p*s.length)]),pal=m.low?CSEQ.slice().reverse():CSEQ;
+  return{c:x=>pal[x<q[0]?0:x<q[1]?1:x<q[2]?2:x<q[3]?3:4],t:q,pal}}
+const ctxt=(x,y,t,o='')=>`<text x="${x.toFixed?x.toFixed(1):x}" y="${y.toFixed?y.toFixed(1):y}" ${o}>${t}</text>`;
+// kartogram
+function cMapSvg(m){
+  const {B,W}=CMP,W0=520,bb=[14.1,49,24.15,54.84],pr=proj(bb,W0,6),c=cClasses(m),f=CMP.W[cmpFoc];
+  const fs=B.features.slice().sort((a,b)=>(a.properties.kod===cmpFoc)-(b.properties.kod===cmpFoc));
+  const paths=fs.map(x=>{const k=x.properties.kod,h=k===cmpFoc;return `<path d="${pth(pr,x)}" fill="${c.c(W[k][m.k])}" style="stroke:${h?'var(--c-ink)':'var(--c-bg)'};stroke-width:${h?2.6:1}"><title>${esc(W[k].name)}: ${cf(m,W[k][m.k])}</title></path>`}).join('');
+  const lbl=B.features.map(x=>{const k=x.properties.kod,[cx,cy]=pr.f(...cen(x));const dark=CMP.K.indexOf(k)>=0&&['#5288c2','#0b3d91','#b42318'].includes(c.c(W[k][m.k]));
+    return ctxt(cx,cy+4,cf({...m,d:Math.min(m.d,1)},W[k][m.k]).replace(/%$/,''),`text-anchor="middle" style="font:${k===cmpFoc?700:500} 11px Inter,sans-serif;fill:${dark?'#fff':'#121212'}"`)}).join('');
+  return `<svg viewBox="0 0 ${W0} ${pr.H.toFixed(0)}" class="cch" role="img" aria-label="Kartogram: ${esc(m.l)}">${paths}${lbl}</svg>`;
+}
+function cMapLeg(m){const c=cClasses(m),t=c.t.map(v=>fmt(v,1));return '<div class="rlg">'+c.pal.map((p,i)=>`<span><b style="background:${p}"></b>${i===0?'< '+t[0]:i===4?'> '+t[3]:t[i-1]+' – '+t[i]}${m.u||''}</span>`).join('')+'</div>'}
+// ranking (poziome słupki)
+function cRankSvg(m,ref){
+  const {W}=CMP,s=cSort(m),rh=22,L=170,R=70,W0=CNAR,H0=s.length*rh+28,vals=s.map(k=>W[k][m.k]);
+  const mn=Math.min(0,...vals,ref??0),mx=Math.max(0,...vals,ref??0),X=v=>L+(v-mn)/(mx-mn||1)*(W0-L-R);
+  let g='';s.forEach((k,i)=>{const v=W[k][m.k],y=i*rh+4,h=k===cmpFoc,x0=X(Math.min(0,v)),x1=X(Math.max(0,v));
+    g+=ctxt(0,y+14,`${i+1}. ${esc(W[k].name)}`,`style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`)+
+    `<rect x="${x0.toFixed(1)}" y="${y+3}" width="${Math.max(1,x1-x0).toFixed(1)}" height="${rh-8}" rx="3" style="fill:${h?'var(--c-hi)':'var(--c-oth)'}"><title>${esc(W[k].name)}: ${cf(m,v)}</title></rect>`+
+    ctxt(W0,y+14,cf(m,v),`text-anchor="end" style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`)});
+  if(ref!=null){const x=X(ref);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${s.length*rh+4}" style="stroke:var(--c-ink);stroke-dasharray:4 3;stroke-width:1.3"/>`+ctxt(x,H0-4,`Polska ${cf(m,ref)}`,`text-anchor="middle" style="font:11px Inter,sans-serif;fill:var(--c-mut)"`)}
+  return `<svg viewBox="0 0 ${W0} ${H0}" class="cch" role="img" aria-label="Ranking: ${esc(m.l)}">${g}</svg>`;
+}
+// rozrzut: gęstość zaludnienia a punkty na 10 tys.
+function cScatSvg(){
+  const {W,K,reg}=CMP,W0=CNAR,H0=Math.round(CNAR*.68),L=44,R=14,T=14,Bm=38,ds=K.map(k=>W[k].dens),ps=K.map(k=>W[k].per10k);
+  const lx=Math.log,x0=lx(Math.min(...ds)*.85),x1=lx(Math.max(...ds)*1.15),y0=lx(Math.min(...ps)*.8),y1=lx(Math.max(...ps)*1.2);
+  const X=v=>L+(lx(v)-x0)/(x1-x0)*(W0-L-R),Y=v=>T+(1-(lx(v)-y0)/(y1-y0))*(H0-T-Bm);
+  let g='';[25,50,100,200,400,800].filter(v=>lx(v)>x0&&lx(v)<x1).forEach(v=>g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H0-Bm}" style="stroke:var(--c-grid)"/>`+ctxt(X(v),H0-Bm+15,v,'text-anchor="middle" style="font:11px Inter,sans-serif;fill:var(--c-mut)"'));
+  [5,10,15,20,30,50,70,100].filter(v=>lx(v)>y0&&lx(v)<y1).forEach(v=>g+=`<line x1="${L}" x2="${W0-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--c-grid)"/>`+ctxt(L-6,Y(v)+4,v,'text-anchor="end" style="font:11px Inter,sans-serif;fill:var(--c-mut)"'));
+  g+=ctxt(W0-R,H0-6,'mieszkańcy na km² (skala logarytmiczna)','text-anchor="end" style="font:11px Inter,sans-serif;fill:var(--c-mut)"')+ctxt(L,T-4,'punkty na 10 tys. mieszkańców','style="font:11px Inter,sans-serif;fill:var(--c-mut)"');
+  const tl=v=>Math.exp(reg.a+reg.b*lx(v)),xa=Math.exp(x0),xb=Math.exp(x1);
+  g+=`<line x1="${X(xa)}" y1="${Y(tl(xa))}" x2="${X(xb)}" y2="${Y(tl(xb))}" style="stroke:var(--c-ink);stroke-dasharray:5 4;stroke-width:1.4"/>`;
+  const f=W[cmpFoc];g+=`<line x1="${X(f.dens)}" x2="${X(f.dens)}" y1="${Y(f.exp)}" y2="${Y(f.per10k)}" style="stroke:var(--c-hi);stroke-width:2"/>`;
+  const ext=new Set([cmpFoc,...K.slice().sort((a,b)=>W[b].resid-W[a].resid).slice(0,2),K.slice().sort((a,b)=>W[a].resid-W[b].resid)[0],K.slice().sort((a,b)=>W[b].dens-W[a].dens)[0]]);
+  K.slice().sort((a,b)=>(a===cmpFoc)-(b===cmpFoc)).forEach(k=>{const v=W[k],h=k===cmpFoc,cx=X(v.dens),cy=Y(v.per10k),near=K.some(o=>o!==k&&X(W[o].dens)>cx&&X(W[o].dens)-cx<110&&Math.abs(Y(W[o].per10k)-cy)<12),right=cx<W0-150&&!near;
+    g+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${h?7:5.5}" style="fill:${h?'var(--c-hi)':'var(--c-oth)'};stroke:var(--c-bg);stroke-width:1.5"><title>${esc(v.name)}: ${fmt(v.per10k,1)} na 10 tys., ${fmt(v.dens,0)} mieszk./km², trend ${fmt(v.exp,1)}</title></circle>`;
+    if(ext.has(k))g+=ctxt(cx+(right?9:-9),cy+4,esc(v.name),`text-anchor="${right?'start':'end'}" style="font:${h?700:400} 11.5px Inter,sans-serif;fill:var(--c-ink)"`)});
+  return `<svg viewBox="0 0 ${W0} ${H0}" class="cch" role="img" aria-label="Gęstość zaludnienia a liczba punktów na 10 tys. mieszkańców">${g}</svg>`;
+}
+// słupki rozbieżne: wynik względem trendu
+function cResSvg(){
+  const {W}=CMP,s=cSort(CMET[2]),rh=22,L=170,R=56,W0=CNAR,mx=Math.max(...s.map(k=>Math.abs(W[k].resid)))||1,mid=L+(W0-L-R)/2,sc=(W0-L-R)/2/mx;
+  let g='';s.forEach((k,i)=>{const v=W[k].resid,y=i*rh+2,h=k===cmpFoc,w=Math.abs(v)*sc;
+    g+=ctxt(0,y+14,esc(W[k].name),`style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`)+`<rect x="${(v<0?mid-w:mid).toFixed(1)}" y="${y+3}" width="${Math.max(1,w).toFixed(1)}" height="${rh-8}" rx="3" style="fill:${h?'var(--c-hi)':'var(--c-oth)'}"/>`+ctxt(W0,y+14,(v>0?'+':'')+fmt(v,0)+'%',`text-anchor="end" style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`)});
+  g+=`<line x1="${mid}" x2="${mid}" y1="0" y2="${s.length*rh+2}" style="stroke:var(--c-ink);stroke-width:1.2"/>`;
+  return `<svg viewBox="0 0 ${W0} ${s.length*rh+6}" class="cch" role="img" aria-label="Wynik względem trendu gęstości zaludnienia">${g}</svg>`;
+}
+// paski 100% (struktura)
+function cStackSvg(rows,cols,lab,W0=CWIDE){
+  const rh=22,L=170,R=110;let g='';
+  rows.forEach((r,i)=>{const y=i*rh+(i?8:0),h=r.h,t=r.v.reduce((a,b)=>a+b,0)||1;let x=L;
+    g+=ctxt(0,y+14,esc(r.name),`style="font:${h||r.pl?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`);
+    r.v.forEach((v,j)=>{const w=v/t*(W0-L-R);if(w>0)g+=`<rect x="${x.toFixed(1)}" y="${y+3}" width="${Math.max(0,w-2).toFixed(1)}" height="${rh-8}" style="fill:${cols[j]}"><title>${esc(r.name)}: ${fmt(v/t*100,1)}%</title></rect>`;x+=w});
+    g+=ctxt(W0,y+14,lab(r.v,t),`text-anchor="end" style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`)});
+  return `<svg viewBox="0 0 ${W0} ${rows.length*rh+12}" class="cch" role="img" aria-label="Struktura">${g}</svg>`;
+}
+const CACOL=['var(--a1)','var(--a2)','var(--a0)'],CTCOL=['var(--a1)','var(--a2)','var(--a0)'];
+function cAccSvg(){const {W,P}=CMP,s=cSort({k:'h24'});return cStackSvg([{name:'Polska',v:[P.acc[1],P.acc[2],P.acc[0]],pl:1},...s.map(k=>({name:W[k].name,v:[W[k].acc[1],W[k].acc[2],W[k].acc[0]],h:k===cmpFoc}))],CACOL,(v,t)=>`${fmt(v[0]/t*100,0)}% / ${fmt(v[1]/t*100,0)}%`)}
+function cTypShareSvg(){const {W,P}=CMP,s=CMP.K.slice().sort((a,b)=>W[b].ty['1'].n/W[b].n-W[a].ty['1'].n/W[a].n);const v=t=>TYPO.map(r=>t[r].n);
+  return cStackSvg([{name:'Polska',v:v(P.ty),pl:1},...s.map(k=>({name:W[k].name,v:v(W[k].ty),h:k===cmpFoc}))],CTCOL,(x,t)=>x.map(a=>fmt(a/t*100,0)).join(' / ')+'%',CNAR)}
+// rozkład w powiatach
+function cStripSvg(){
+  const {W,P}=CMP,s=cSort({k:'wg',low:1}),rh=26,L=170,R=130,W0=CWIDE,CAP=100,X=v=>L+Math.min(v,CAP)/CAP*(W0-L-R);
+  let g=[0,25,50,75,100].map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="18" y2="${s.length*rh+20}" style="stroke:var(--c-grid)"/>`+ctxt(X(v),12,v===100?'100+':v,'text-anchor="middle" style="font:11px Inter,sans-serif;fill:var(--c-mut)"')).join('')+ctxt(W0,12,'Gini · poniżej ½','text-anchor="end" style="font:11px Inter,sans-serif;fill:var(--c-mut)"');
+  s.forEach((k,i)=>{const v=W[k],y=i*rh+20,h=k===cmpFoc;
+    g+=ctxt(0,y+15,esc(v.name),`style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`);
+    g+=v.pw.map(([kk,x,n,p])=>`<rect x="${(X(x)-1).toFixed(1)}" y="${y+5}" width="2" height="${rh-10}" style="fill:${h?'var(--c-hi)':'var(--c-oth)'}"><title>${esc(CMP.T.pow[kk])}: ${fmt(x,1)} na 10 tys.</title></rect>`).join('');
+    g+=`<rect x="${(X(v.pmed)-2).toFixed(1)}" y="${y+1}" width="4" height="${rh-2}" style="fill:var(--c-ink)"><title>mediana ${fmt(v.pmed,1)}</title></rect>`;
+    g+=ctxt(W0,y+15,`${fmt(v.wg,2)} · ${fmt(v.below,0)}%`,`text-anchor="end" style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`)});
+  return `<svg viewBox="0 0 ${W0} ${s.length*rh+26}" class="cch" role="img" aria-label="Punkty na 10 tys. mieszkańców w powiatach">${g}</svg>`;
+}
+// porównanie wyróżnionego województwa z Polską w trzech typach gmin
+function cPairSvg(get,lab,unit){
+  const {W,P}=CMP,f=W[cmpFoc],rows=[];TYPO.forEach(r=>{rows.push([TYPN[r],get(f.ty[r],f),1]);rows.push(['Polska',get(P.ty[r],P),0])});
+  const rh=22,L=170,R=70,W0=CNAR,mx=Math.max(...rows.map(r=>r[1]??0))||1;let g='';
+  rows.forEach(([n,v,h],i)=>{const y=i*rh+(i>>1)*8;
+    g+=ctxt(0,y+14,n===TYPN['1']||n===TYPN['2']||n===TYPN['3']?esc(n):'Polska',`style="font:${h?700:400} 12px Inter,sans-serif;fill:${h?'var(--c-ink)':'var(--c-mut)'}"`);
+    if(v==null)g+=`<rect x="${L}" y="${y+3}" width="${W0-L-R}" height="${rh-8}" style="fill:url(#cHatch)"/>`+ctxt(W0,y+14,'brak ludności gmin','text-anchor="end" style="font:11px Inter,sans-serif;fill:var(--c-mut)"');
+    else g+=`<rect x="${L}" y="${y+3}" width="${Math.max(1,v/mx*(W0-L-R)).toFixed(1)}" height="${rh-8}" rx="3" style="fill:${h?'var(--c-hi)':'var(--c-oth)'}"/>`+ctxt(W0,y+14,lab(v),`text-anchor="end" style="font:${h?700:400} 12px Inter,sans-serif;fill:var(--c-ink)"`)});
+  return `<svg viewBox="0 0 ${W0} ${rows.length*rh+16}" class="cch" role="img" aria-label="${esc(unit)}"><defs><pattern id="cHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" style="fill:var(--c-grid)"/></pattern></defs>${g}</svg>`;
+}
+// dynamika – indeks (pierwszy odczyt = 100)
+function cDynSvg(){
+  const {W,P,K,H}=CMP,W0=CWIDE,H0=Math.round(CWIDE*.33),L=40,R=210,T=12,Bm=26,ts=H.map(h=>Date.parse(h.date)),t0=ts[0],t1=ts.at(-1)||t0+1;
+  if(H.length<2)return '<p class="rn">Do wykresu dynamiki potrzebne są co najmniej dwa odczyty.</p>';
+  const idx=a=>a.map(v=>a[0]?v/a[0]*100:100),all=K.flatMap(k=>idx(W[k].ser)),y0=Math.floor(Math.min(...all,99)/2)*2,y1=Math.ceil(Math.max(...all,101)/2)*2;
+  const X=t=>L+(t-t0)/(t1-t0||1)*(W0-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H0-T-Bm),st=Math.max(2,Math.ceil((y1-y0)/8/2)*2);
+  let g='';for(let v=y0;v<=y1;v+=st)g+=`<line x1="${L}" x2="${W0-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--c-grid)"/>`+ctxt(L-6,Y(v)+4,v,'text-anchor="end" style="font:11px Inter,sans-serif;fill:var(--c-mut)"');
+  const lab=spread(ts).map(o=>o.value);lab.forEach(t=>g+=ctxt(X(t),H0-6,sd(new Date(t).toISOString().slice(0,10)),'text-anchor="middle" style="font:11px Inter,sans-serif;fill:var(--c-mut)"'));
+  const line=(a,s)=>`<polyline points="${idx(a).map((v,i)=>X(ts[i]).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}" style="fill:none;${s}"/>`;
+  K.filter(k=>k!==cmpFoc).forEach(k=>g+=line(W[k].ser,'stroke:var(--c-oth);stroke-width:1.5').replace('/>',`><title>${esc(W[k].name)}: ${fmt(idx(W[k].ser).at(-1),1)}</title></polyline>`));
+  g+=line(P.ser,'stroke:var(--c-ink);stroke-width:2;stroke-dasharray:5 4')+line(W[cmpFoc].ser,'stroke:var(--c-hi);stroke-width:3');
+  const lb=[[cmpFoc,W[cmpFoc].name,idx(W[cmpFoc].ser).at(-1),1],['pl','Polska',idx(P.ser).at(-1),0]];
+  const s=K.filter(k=>k!==cmpFoc).sort((a,b)=>idx(W[b].ser).at(-1)-idx(W[a].ser).at(-1));[s[0],s.at(-1)].forEach(k=>lb.push([k,W[k].name,idx(W[k].ser).at(-1),0]));
+  lb.sort((a,b)=>b[2]-a[2]);let last=-99;lb.forEach(([k,n,v,h])=>{let y=Y(v)+4;if(y-last<13)y=last+13;last=y;g+=ctxt(W0-R+8,y,`${esc(n)} ${fmt(v,1)}`,`style="font:${h?700:400} 11.5px Inter,sans-serif;fill:${h||k==='pl'?'var(--c-ink)':'var(--c-mut)'}"`)});
+  return `<svg viewBox="0 0 ${W0} ${H0}" class="cch" role="img" aria-label="Dynamika liczby punktów">${g}</svg>`;
+}
+// tekst do raportu
+function cText(){
+  const {W,P,reg}=CMP,f=W[cmpFoc],R=m=>cRank(m,cmpFoc),nm=f.name,dn=CMET.find(m=>m.k==='dens');
+  const dr=CMP.K.slice().sort((a,b)=>W[b].dens-W[a].dens).indexOf(cmpFoc)+1;
+  const pw=f.pw.slice().sort((a,b)=>a[1]-b[1]),lo=pw[0],hi=pw.at(-1),pn=k=>CMP.T.pow[k].replace(/^(?=[a-ząćęłńóśźż])/,'powiat ');
+  const t=f.ty,ty=r=>t[r].pop?t[r].n/t[r].pop*1e4:null;
+  const S=[];
+  S.push(`Według stanu z ${pd(CMP.d1)} w województwie ${nm.replace(/kie$/,'kim').replace(/cie$/,'ciem')} było ${fmt(f.n)} punktów schronienia, czyli ${fmt(f.per10k,1)} na 10 tys. mieszkańców wobec ${fmt(P.per10k,1)} średnio w Polsce (${R(CMET[0])}. miejsce wśród 16 województw). W przeliczeniu na powierzchnię jest to ${fmt(f.per100,0)} punktów na 100 km² (Polska ${fmt(P.per100,0)}; ${R(CMET[1])}. miejsce).`);
+  S.push(`Gęstość zaludnienia wynosi ${fmt(f.dens,0)} osób na km² (${dr}. miejsce w kraju). W województwach gęściej zaludnionych liczba punktów na mieszkańca jest z reguły niższa; przy gęstości tego województwa trend krajowy wskazuje ok. ${fmt(f.exp,1)} punktu na 10 tys., a faktyczny wynik jest ${f.resid>=0?'wyższy':'niższy'} o ${fmt(Math.abs(f.resid),0)}% (${R(CMET[2])}. miejsce po uwzględnieniu gęstości).`);
+  S.push(`Między powiatami są duże różnice: od ${fmt(lo[1],1)} (${pn(lo[0])}) do ${fmt(hi[1],1)} (${pn(hi[0])}) punktów na 10 tys., mediana ${fmt(f.pmed,1)}. Współczynnik Giniego ważony ludnością wynosi ${fmt(f.wg,2)} (Polska ${fmt(P.wg,2)}; ${R(CMEX[7])}. miejsce), a ${fmt(f.below,0)}% mieszkańców żyje w powiatach, w których jest mniej niż połowa średniej krajowej punktów na mieszkańca.`);
+  S.push(`Bez żadnego punktu pozostaje ${fmt(f.gm0,1)}% gmin (Polska ${fmt(P.gm0,1)}%), w tym ${fmt(f.wies0,1)}% gmin wiejskich (Polska ${fmt(P.wies0,1)}%).`+(t['1'].pop&&t['2'].pop?` Na 10 tys. mieszkańców przypada ${fmt(ty('1'),1)} punktu w gminach miejskich, ${fmt(ty('3'),1)} w miejsko-wiejskich i ${fmt(ty('2'),1)} w wiejskich.`:''));
+  S.push(`Całodobowo dostępnych jest ${fmt(f.h24,0)}% punktów (Polska ${fmt(P.h24,0)}%). Od ${pd(CMP.d0)} liczba punktów ${f.dyn>=0?'wzrosła':'spadła'} o ${fmt(Math.abs(f.dyn),1)}% (Polska ${P.dyn>=0?'+':''}${fmt(P.dyn,1)}%; ${R(CMET[4])}. miejsce).`);
+  return S;
+}
+function cPosTable(){const {W,P}=CMP,f=W[cmpFoc];
+  return `<table class="cpos"><thead><tr><th>Wskaźnik</th><th>${esc(f.name)}</th><th>Polska</th><th>Miejsce</th></tr></thead><tbody>${CMEX.map(m=>`<tr><td>${esc(m.l)}</td><td><b>${cf(m,f[m.k])}</b></td><td>${P[m.k]!=null?cf(m,P[m.k]):'–'}</td><td>${cRank(m,cmpFoc)} / 16</td></tr>`).join('')}</tbody></table>`}
+function cAllRows(){const {W,K}=CMP;return K.map(k=>{const v=W[k];return[v.name,v.n,v.pop,v.area,+v.per10k.toFixed(2),+v.per100.toFixed(1),+v.dens.toFixed(0),+v.exp.toFixed(2),+v.resid.toFixed(1),+v.h24.toFixed(1),+v.godz.toFixed(1),+v.zad.toFixed(1),+v.dyn.toFixed(1),+v.pmed.toFixed(1),+v.wg.toFixed(3),+v.below.toFixed(1),+v.gm0.toFixed(1),+v.wies0.toFixed(1)]})}
+const CHEAD=['Województwo','Punkty','Ludność','Pow. km²','Na 10 tys.','Na 100 km²','Mieszk./km²','Trend (na 10 tys.)','Ponad trend %','Całodobowe %','Określone godziny %','Na żądanie %','Zmiana %','Mediana powiatów','Gini ważony','Poniżej ½ średniej %','Gminy bez punktów %','Gminy wiejskie bez punktów %'];
+function cFocSel(id){return `<select id="${id}" aria-label="Województwo wyróżnione">${CMP.K.map(k=>`<option value="${k}"${k===cmpFoc?' selected':''}>${esc(CMP.W[k].name)}</option>`).join('')}</select>`}
+// widok zakładki
+function cmpView(){
+  const el=$('#view-cmp');el.innerHTML='<p class="snote">Wczytywanie danych dla całej Polski…</p>';
+  getCmp().then(cmpRender).catch(e=>{el.innerHTML=`<p class="snote">Nie udało się wczytać danych dla całej Polski: ${esc(e.message)}</p>`});
+}
+function cmpRender(){
+  const {W,P,L}=CMP,f=W[cmpFoc],m=CMET.find(x=>x.k===cmpMet),el=$('#view-cmp');
+  const kp=[[fmt(f.per10k,1),'na 10 tys. mieszkańców',CMET[0],`Polska ${fmt(P.per10k,1)}`],[fmt(f.per100,0),'na 100 km²',CMET[1],`Polska ${fmt(P.per100,0)}`],
+    [(f.resid>0?'+':'')+fmt(f.resid,0)+'%','względem trendu gęstości',CMET[2],`trend ${fmt(f.exp,1)} na 10 tys.`],[fmt(f.h24,0)+'%','punktów całodobowych',CMET[3],`Polska ${fmt(P.h24,0)}%`],
+    [(f.dyn>0?'+':'')+fmt(f.dyn,1)+'%',`zmiana od ${sd(CMP.d0)}`,CMET[4],`Polska ${P.dyn>0?'+':''}${fmt(P.dyn,1)}%`]];
+  const tyNote=P.tyPop?'':`<p class="sub">Punkty na 10 tys. mieszkańców dla Polski pojawią się po pobraniu ludności wszystkich gmin z GUS (automat „Ludność gmin z GUS”).</p>`;
+  el.innerHTML=`<div class="sbar"><h2>Porównanie województw</h2><label>Wyróżnij: ${cFocSel('cFoc')}</label></div>
+  <p class="snote">Stan na ${pd(CMP.d1)} · ${fmt(P.n)} punktów w Polsce · odczyty od ${pd(CMP.d0)} (${CMP.H.length}) · ludność: ${esc(L.zrodlo)}</p>
+  <div class="ckp">${kp.map(([b,s,mm,c])=>`<div><b>${b}</b><span>${s} · <em>${cRank(mm,cmpFoc)}. miejsce</em></span><small>${c}</small></div>`).join('')}</div>
+  <div class="card cc"><h3>Kartogram i ranking</h3><div class="seg cseg" role="group" aria-label="Wskaźnik">${CMET.map(x=>`<button data-m="${x.k}" aria-pressed="${x.k===cmpMet}">${x.l}</button>`).join('')}</div>
+    <div class="c2"><div><div class="cmap">${cMapSvg(m)}</div>${cMapLeg(m)}</div><div>${cRankSvg(m,P[m.k])}${m.low?'<p class="sub">Mniej = lepiej.</p>':''}</div></div></div>
+  <div class="card cc"><h3>Dlaczego takie miejsce: gęstość zaludnienia</h3><p class="sub">Kropka to województwo, linia przerywana to trend krajowy (zależność liczby punktów na mieszkańca od gęstości zaludnienia, r = ${fmt(CMP.reg.r,2)}). Po prawej: o ile wynik jest wyższy lub niższy od trendu.</p>
+    <div class="c2"><div>${cScatSvg()}</div><div>${cResSvg()}</div></div></div>
+  <div class="card cc"><h3>Struktura dostępności</h3><p class="sub">Kolejność według udziału punktów całodobowych. Liczby po prawej: całodobowe / określone godziny.</p>
+    <div class="rlg">${['Całodobowa','Określone godziny','Na żądanie'].map((a,i)=>`<span><b style="background:${CACOL[i]}"></b>${a}</span>`).join('')}</div>${cAccSvg()}</div>
+  <div class="card cc"><h3>Rozkład w powiatach</h3><p class="sub">Cienka kreska to powiat (także miasto na prawach powiatu), gruba kreska to mediana. Po prawej: współczynnik Giniego ważony ludnością (0 = równy rozkład, im wyżej, tym większe nierówności) oraz odsetek mieszkańców w powiatach poniżej połowy średniej krajowej (${fmt(P.per10k/2,1)} na 10 tys.). Polska: Gini ${fmt(P.wg,2)}, poniżej ½: ${fmt(P.below,0)}%.</p>${cStripSvg()}</div>
+  <div class="card cc"><h3>Typy gmin: miejskie, miejsko-wiejskie i wiejskie</h3><p class="sub">Typ gminy z rejestru TERYT GUS.</p>${tyNote}
+    <div class="c2"><div><h4>Punkty na 10 tys. mieszkańców</h4>${cPairSvg(t=>t.pop?t.n/t.pop*1e4:null,v=>fmt(v,1),'Punkty na 10 tys. wg typu gminy')}</div><div><h4>Odsetek gmin bez żadnego punktu</h4>${cPairSvg(t=>t.g?t.z/t.g*100:0,v=>fmt(v,1)+'%','Gminy bez punktów wg typu')}</div></div>
+    <div class="c2"><div><h4>Udział typów gmin w liczbie punktów</h4><div class="rlg">${TYPO.map((r,i)=>`<span><b style="background:${CTCOL[i]}"></b>${TYPN[r].replace('gminy ','')}</span>`).join('')}</div>${cTypShareSvg()}</div><div><h4>Gminy wiejskie bez punktów</h4>${cRankSvg(CMEX[9],P.wies0)}<p class="sub">Mniej = lepiej.</p></div></div></div>
+  <div class="card cc"><h3>Dynamika liczby punktów</h3><p class="sub">Indeks: ${pd(CMP.d0)} = 100. Linia przerywana: Polska. Pozostałe województwa cienką linią (najedź, by zobaczyć nazwę).</p>${cDynSvg()}</div>
+  <div class="c2 cc"><div class="card"><h3>Miejsca w rankingach</h3><p class="sub">1 = najlepszy wynik (przy gminach bez punktów i nierównościach: najniższa wartość).</p>${cPosTable()}</div>
+    <div class="card"><h3>Komentarz</h3>${cText().map(s=>`<p>${esc(s)}</p>`).join('')}<p><button class="btn" id="cToRep">Raport do druku i eksportu</button></p></div></div>
+  <p class="snote">Gmina punktu spoza woj. śląskiego jest ustalana na podstawie pól „Powiat” i „Gmina” z pliku źródłowego (w śląskim – ze współrzędnych). Bez przypisanej gminy: ${fmt(CMP.S.bez_gminy)} punktów. Liczba punktów w województwie według pola „Województwo” w pliku źródłowym, dlatego dla śląskiego może się różnić o kilka punktów od mapy.</p>`;
+  el.querySelectorAll('.cseg button').forEach(b=>b.onclick=()=>{cmpMet=b.dataset.m;cmpRender()});
+  $('#cFoc').onchange=e=>{cmpFoc=e.target.value;cmpRender()};
+  $('#cToRep').onclick=()=>{rMode='cmp';rModeUI();$('#tab-rep').click();scrollTo(0,0)};
+}
+// raport porównawczy (zakładka Raporty)
+function cRepRender(){
+  const el=$('#rep');el.innerHTML='<p class="rn">Wczytywanie danych dla całej Polski…</p>';
+  getCmp().then(()=>{
+    const {W,P,L}=CMP,f=W[cmpFoc],S=cText();CWIDE=780;CNAR=780;
+    const kp=[['Na 10 tys. mieszkańców',fmt(f.per10k,2),`miejsce ${cRank(CMET[0],cmpFoc)} · Polska ${fmt(P.per10k,2)}`],['Na 100 km²',fmt(f.per100,1),`miejsce ${cRank(CMET[1],cmpFoc)} · Polska ${fmt(P.per100,1)}`],
+      ['Względem trendu gęstości',(f.resid>0?'+':'')+fmt(f.resid,0)+'%',`miejsce ${cRank(CMET[2],cmpFoc)}`],[`Zmiana od ${sd(CMP.d0)}`,(f.dyn>0?'+':'')+fmt(f.dyn,1)+'%',`miejsce ${cRank(CMET[4],cmpFoc)} · Polska ${P.dyn>0?'+':''}${fmt(P.dyn,1)}%`]];
+    el.innerHTML=`<div class="rh"><div><div class="rk">Raport porównawczy</div><h2>${esc(cap(f.name))} na tle Polski</h2>
+    <div class="rm">Stan danych: ${pd(CMP.d1)} · odczyty od ${pd(CMP.d0)} (${CMP.H.length}) · wygenerowano ${new Date().toLocaleDateString('pl-PL')}</div></div>
+    <div class="ro">KW PSP Katowice · WCZK<br><span>do użytku wewnętrznego</span></div></div>
+    <p class="rflt noprint"><label>Województwo wyróżnione: ${cFocSel('rFoc')}</label></p>
+    <section class="rsum"><h3>Podsumowanie</h3><p>${esc(S.join(' '))}</p></section>
+    <div class="rkp">${kp.map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join('')}</div>
+    <section><h3>Punkty na 10 tys. mieszkańców – kartogram</h3>${cMapLeg(CMET[0])}<div style="max-width:500px;margin:0 auto">${cMapSvg(CMET[0])}</div></section>
+    <section class="pb"><h3>Ranking: punkty na 10 tys. mieszkańców</h3>${cRankSvg(CMET[0],P.per10k)}</section>
+    <section><h3>Gęstość zaludnienia a liczba punktów</h3>${cScatSvg()}<p class="rn">Linia przerywana: trend krajowy (regresja logarytmów, r = ${fmt(CMP.reg.r,2)}). Pionowa kreska: odległość wyróżnionego województwa od trendu.</p>${cResSvg()}</section>
+    <section class="pb"><h3>Struktura dostępności</h3><div class="rlg">${['Całodobowa','Określone godziny','Na żądanie'].map((a,i)=>`<span><b style="background:${['#0b3d91','#f39200','#7a6fd0'][i]}"></b>${a}</span>`).join('')}</div>${cAccSvg()}</section>
+    <section><h3>Rozkład w powiatach</h3>${cStripSvg()}<p class="rn">Kreska to powiat, gruba kreska to mediana. Po prawej: współczynnik Giniego ważony ludnością · odsetek mieszkańców w powiatach poniżej połowy średniej krajowej.</p></section>
+    <section class="pb"><h3>Typy gmin</h3><h4>Punkty na 10 tys. mieszkańców</h4>${cPairSvg(t=>t.pop?t.n/t.pop*1e4:null,v=>fmt(v,1),'Punkty na 10 tys. wg typu gminy')}<h4>Odsetek gmin bez żadnego punktu</h4>${cPairSvg(t=>t.g?t.z/t.g*100:0,v=>fmt(v,1)+'%','Gminy bez punktów wg typu')}</section>
+    <section><h3>Dynamika liczby punktów (indeks, ${pd(CMP.d0)} = 100)</h3>${cDynSvg()}</section>
+    <section class="pb"><h3>Miejsca w rankingach</h3>${cPosTable()}</section>
+    <section><h3>Dane wszystkich województw</h3><div class="rsc"><table id="cTab"><thead><tr>${['Województwo','Punkty','Na 10 tys.','Na 100 km²','Ponad trend','Całodobowe','Zmiana','Gini','Gminy bez pkt'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${cSort(CMET[0]).map(k=>{const v=W[k];return `<tr${k===cmpFoc?' style="font-weight:700"':''}><td>${esc(v.name)}</td><td>${fmt(v.n)}</td><td>${fmt(v.per10k,2)}</td><td>${fmt(v.per100,1)}</td><td>${(v.resid>0?'+':'')+fmt(v.resid,0)}%</td><td>${fmt(v.h24,0)}%</td><td>${(v.dyn>0?'+':'')+fmt(v.dyn,1)}%</td><td>${fmt(v.wg,2)}</td><td>${fmt(v.gm0,1)}%</td></tr>`}).join('')}</tbody></table></div></section>
+    <footer class="rf">Źródła: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058); ludność – ${esc(L.zrodlo)}; typy gmin – TERYT GUS; powierzchnia – GUS; granice – PRG GUGiK. Gmina punktu poza woj. śląskim ustalana na podstawie pól „Powiat” i „Gmina” z pliku źródłowego.</footer>`;
+    CWIDE=1100;CNAR=560;
+    $('#rFoc').onchange=e=>{cmpFoc=e.target.value;cRepRender()};
+    RP.lastC=true;
+  }).catch(e=>{el.innerHTML='<p>Nie udało się wczytać danych dla całej Polski: '+esc(e.message)+'</p>'});
+}
+function cExcel(){
+  if(!CMP)return;const {W,P,K,H,T,L}=CMP,f=W[cmpFoc];
+  withXlsx(add=>{
+    add([['Raport porównawczy – punkty schronienia'],[`${f.name} na tle Polski`],[`Stan danych: ${pd(CMP.d1)}`],[],...cText().map(s=>[s]),[],['Wskaźnik',f.name,'Polska','Miejsce'],...CMEX.map(m=>[m.l,+(+f[m.k]).toFixed(m.d),P[m.k]!=null?+(+P[m.k]).toFixed(m.d):'',cRank(m,cmpFoc)])],'Podsumowanie',[60,16,12,9]);
+    add([CHEAD,...cAllRows()],'Województwa',[22,9,11,9,10,11,11,15,12,12,17,12,9,15,11,18,18,24]);
+    add([['Powiat','Województwo','Punkty','Ludność','Na 10 tys.'],...K.flatMap(k=>W[k].pw.map(([kk,x,n,p])=>[T.pow[kk],W[k].name,n,p,+x.toFixed(2)]))],'Powiaty',[28,22,9,11,10]);
+    add([['Województwo',...TYPO.flatMap(r=>[TYPN[r]+' – gminy',TYPN[r]+' – bez punktów',TYPN[r]+' – punkty',TYPN[r]+' – ludność'])],...K.map(k=>[W[k].name,...TYPO.flatMap(r=>{const t=W[k].ty[r];return[t.g,t.z,t.n,t.pop||'']})])],'Typy gmin',[22,...Array(12).fill(16)]);
+    add([['Odczyt',...K.map(k=>W[k].name),'Polska'],...H.map((h,i)=>[pd(h.date),...K.map(k=>W[k].ser[i]),P.ser[i]])],'Historia',[12,...Array(17).fill(14)]);
+  },'porownanie-wojewodztw-'+CMP.d1,'#cTab');
+}
+
 }
 </script>
 </body>

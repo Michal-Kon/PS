@@ -77,7 +77,13 @@ def main():
     for year in range(this - 1, this - 5, -1):
         print(f"Pobieranie ludności gmin za {year}…")
         data = fetch_year(year)
+        # gmina, która zmieniła rodzaj (np. wiejska → miejsko-wiejska po nadaniu praw miejskich),
+        # ma w BDL jeszcze stary kod – dopasuj po pierwszych 6 cyfrach
+        by6 = {k[:6]: k for k in gm_ref}
         base = {k: v for k, v in data.items() if k in gm_ref}
+        for k, v in data.items():
+            if k[-1] in "123" and k not in gm_ref and by6.get(k[:6]) and by6[k[:6]] not in base:
+                base[by6[k[:6]]] = v
         print(f"  jednostek: {len(data)}, zgodnych z TERYT: {len(base)} z {len(gm_ref)}")
         if len(base) >= 0.95 * len(gm_ref):
             break

@@ -58,6 +58,7 @@ class Teryt:
         self.pow = {}
         for k, n in t["pow"].items():
             self.pow[(k[:2], _norm(n))] = k
+        self.gm_all = set(t["gm"])
         self.gm_by_name = {}
         self.gm_in_pow = {}
         for k, n in t["gm"].items():
@@ -115,11 +116,14 @@ def aktualizuj(rows, date, slask_units=None):
         else:
             brak_gm += 1
     if slask_units:
+        # gmina, która zmieniła rodzaj, ma w granicach PRG jeszcze stary kod – dopasuj po 6 cyfrach
+        by6 = {k[:6]: k for k in ter.gm_all}
         for k, u in slask_units.items():
             if len(k) == 4 and u["n"]:
                 pw[k] = list(u["acc"])
             elif len(k) == 7 and u["n"]:
-                gm[k] = u["n"]
+                kk = k if k in ter.gm_all else by6.get(k[:6], k)
+                gm[kk] = gm.get(kk, 0) + u["n"]
     total = sum(sum(v) for v in woj.values())
     if total < 1000:
         sys.exit(f"Zestawienie ogólnopolskie: podejrzanie mało punktów ({total}) – przerywam.")
