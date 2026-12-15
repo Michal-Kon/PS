@@ -16,6 +16,8 @@ Zakładka **Porównanie** (link `#porownanie`) zestawia województwo śląskie (
 
 Każdy raport można też zapisać jako plik Word (przycisk „Eksport do Worda”), żeby przed wydrukiem coś usunąć albo dopisać komentarz.
 
+**Zasięg 5 minut pieszo (pilotaż)** – osobna strona `zasiegi/` (https://michal-kon.github.io/PS/zasiegi/): obszar, do którego w 5 minut marszu dochodzi się od punktu schronienia po drogach, chodnikach i ścieżkach, dla osób sprawnych (1,4 m/s), dzieci (1,1 m/s) i seniorów (0,9 m/s). Zasięg to pas 12 m z każdej strony osi drogi przycięty do obrysów budynków, liczony od ściany budynku z punktem najbliższej drogi. Widoki: województwo, powiat, gmina i punkt, filtr dostępności punktów i liczba budynków mieszkalnych (BDOT10k) przy trasach. Na razie policzone gminy: Gliwice, Knurów, Cieszyn, Bobrowniki.
+
 Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz niżej)
 
 ## Co jest w repozytorium
@@ -43,6 +45,9 @@ Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz ni�
 | `scripts/rebuild_history.sh` | odtworzenie całej historii od zera z archiwalnych plików CSV |
 | `.github/workflows/update-data.yml` | automatyczna aktualizacja w każdy wtorek |
 | `.github/workflows/deploy.yml` | publikacja strony na GitHub Pages |
+| `zasiegi/index.html` | strona pilotażu „Zasięg 5 minut pieszo” |
+| `zasiegi/data/` | `meta.json` (parametry, liczby budynków mieszkalnych w zasięgu wg maski dostępności), `pokrycie_<TERYT>.json` (scalone zasięgi gminy wg prędkości i dostępności), `obiekty_<TERYT>.json` (zasięgi pojedynczych budynków z punktami) |
+| `scripts/zasiegi/licz_zasiegi.py` | przeliczenie zasięgów dla podanych gmin: `python3 scripts/zasiegi/licz_zasiegi.py 2466011 2405011`; potrzebuje `pip install shapely pyproj pyarrow pyshp numpy`, pobiera sieć z Overture Maps (S3) i budynki BDOT10k z opendata.geoportal.gov.pl |
 
 Dostępność w `points.json`: `0` = na żądanie, `1` = całodobowa, `2` = określone godziny.
 
