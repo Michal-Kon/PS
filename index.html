@@ -173,7 +173,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <header><div class="in">
 <div class="sign" aria-hidden="true"><svg width="30" height="27" viewBox="0 0 30 27"><path d="M15 1 29 26H1Z" fill="#1f4fc4"/></svg></div>
 <div><h1>Punkty schronienia w województwie śląskim</h1>
-<p id="sub">KW PSP / WCZK · dane KG PSP z dane.gov.pl</p></div>
+<p id="sub">KW PSP · dane KG PSP z dane.gov.pl</p></div>
 <div class="theme" role="group" aria-label="Wygląd strony">
 <button type="button" data-t="light" title="Tryb jasny" aria-label="Tryb jasny"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
 <button type="button" data-t="dark" title="Tryb ciemny" aria-label="Tryb ciemny"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg></button>
@@ -276,7 +276,7 @@ const pd=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||'');return m?`${+m[3]}.${
 const get=f=>fetch('data/'+f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(f+': '+r.status);return r.json()});
 Promise.all([get('gminy.json'),get('powiaty.json'),get('woj.json'),get('points.json'),get('history.json').catch(()=>[])]).then(([g,p,w,pts,h])=>{
   G=g;P=p;W=w;PTS=pts.points;META=pts;HIST=h;
-  $('#dd').textContent=pd(pts.date);$('#sub').textContent='KW PSP / WCZK · dane KG PSP z dane.gov.pl, stan na '+pd(pts.date);
+  $('#dd').textContent=pd(pts.date);$('#sub').textContent='KW PSP · dane KG PSP z dane.gov.pl, stan na '+pd(pts.date);
   $('#dpl').textContent=fmt(pts.total_pl);$('#draw').textContent=fmt(pts.raw);$('#dout').textContent=fmt(pts.outside);
   build();init();renderHistory();tabs();$('#load').remove();
   const none=G.features.filter(f=>!units[f.properties.kod].n).map(f=>f.properties.nazwa).sort((a,b)=>a.localeCompare(b,'pl'));
@@ -651,7 +651,7 @@ function rRender(){
   const gaps=H.slice(1).filter((h,i)=>(Date.parse(h.date)-Date.parse(H[i].date))/864e5>8).length;
   $('#rep').innerHTML=`<div class="rh"><div><div class="rk">Raport punktów schronienia</div><h2>${esc(u.name[0].toUpperCase()+u.name.slice(1))}</h2>
   <div class="rm">${lv==='gm'?esc(u.kind)+' · '+esc(units[u.parent].name)+' · ':''}Stan danych: ${pd(d1)} · okres: ${pd(d0)} – ${pd(d1)} (${H.length} ${odcz(H.length)}) · wygenerowano ${new Date().toLocaleDateString('pl-PL')}</div></div>
-  <div class="ro">KW PSP Katowice · WCZK<br><span>do użytku wewnętrznego</span></div></div>
+  <div class="ro">KW PSP Katowice<br><span>do użytku wewnętrznego</span></div></div>
   <section class="rsum"><h3>Podsumowanie</h3><p>${esc(S.join(' '))}</p></section>
   <div class="rkp">${kp.map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join('')}</div>
   <section><h3>Mapa obszaru</h3>${rLeg()}${rMap(u)}<p class="rn">Stan bieżący (${pd(HIST.at(-1).date)}).${lv==='gm'?' Szare punkty – punkty w sąsiednich gminach.':''}</p></section>
@@ -752,7 +752,7 @@ function eRender(){
   const rows=its.slice().sort((a,b)=>a.s-b.s||(gName(a.g)).localeCompare(gName(b.g),'pl')||a.t.localeCompare(b.t)||a.a.localeCompare(b.a,'pl'));
   $('#rep').innerHTML=`<div class="rh"><div><div class="rk">Raport błędów i braków w danych</div><h2>${esc(cap(u.name))}</h2>
   <div class="rm">${lv==='gm'?esc(u.kind)+' · '+esc(units[u.parent].name)+' · ':''}Stan danych: ${pd(ERR.date)} · wygenerowano ${new Date().toLocaleDateString('pl-PL')}</div></div>
-  <div class="ro">KW PSP Katowice · WCZK<br><span>do użytku wewnętrznego</span></div></div>
+  <div class="ro">KW PSP Katowice<br><span>do użytku wewnętrznego</span></div></div>
   <section class="rsum"><h3>Podsumowanie</h3><p>${esc(S.join(' '))}</p></section>
   <div class="rkp">${kp.map(([a,b,c],i)=>`<div${i<3?` style="border-top:3px solid ${SCOL[i]}"`:''}><span>${a}</span><b>${typeof b==='number'?fmt(b):b}</b><small>${esc(c)}</small></div>`).join('')}</div>
   <section><h3>Problemy wg rodzaju</h3><table class="rref etab"><thead><tr><th>Rodzaj</th><th>Waga</th><th>Liczba</th><th>Co sprawdzić</th></tr></thead><tbody>${byT.map(([t,n])=>`<tr><td>${BT[t][1]}</td><td><span class="sev s${BT[t][0]}">${SEV[BT[t][0]]}</span></td><td>${fmt(n)}</td><td>${BT[t][2]}</td></tr>`).join('')||'<tr><td colspan="4">Nie wykryto problemów.</td></tr>'}</tbody></table></section>
@@ -1151,7 +1151,7 @@ function cRepRender(){
       ['Względem trendu gęstości',(f.resid>0?'+':'')+fmt(f.resid,0)+'%',`miejsce ${cRank(CMET[2],cmpFoc)}`],[`Zmiana od ${sd(CMP.d0)}`,(f.dyn>0?'+':'')+fmt(f.dyn,1)+'%',`miejsce ${cRank(CMET[4],cmpFoc)} · Polska ${P.dyn>0?'+':''}${fmt(P.dyn,1)}%`]];
     el.innerHTML=`<div class="rh"><div><div class="rk">Raport porównawczy</div><h2>${esc(cap(f.name))} na tle Polski</h2>
     <div class="rm">Stan danych: ${pd(CMP.d1)} · odczyty od ${pd(CMP.d0)} (${CMP.H.length}) · wygenerowano ${new Date().toLocaleDateString('pl-PL')}</div></div>
-    <div class="ro">KW PSP Katowice · WCZK<br><span>do użytku wewnętrznego</span></div></div>
+    <div class="ro">KW PSP Katowice<br><span>do użytku wewnętrznego</span></div></div>
     <p class="rflt noprint"><label>Województwo wyróżnione: ${cFocSel('rFoc')}</label></p>
     <section class="rsum"><h3>Podsumowanie</h3><p>${esc(S.join(' '))}</p></section>
     <div class="rkp">${kp.map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join('')}</div>
