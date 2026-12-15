@@ -9,8 +9,6 @@ on:
     - cron: "0 6 1 7 *"
       timezone: "Europe/Warsaw"
   workflow_dispatch: # przycisk „Run workflow” w zakładce Actions
-  push:
-    branches: [claude/project-thread-pg173i] # tymczasowo: próbne pobranie w gałęzi PR
 
 concurrency:
   group: update-data
@@ -25,6 +23,8 @@ jobs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -46,7 +46,7 @@ jobs:
 
   deploy:
     needs: update
-    if: needs.update.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+    if: needs.update.outputs.changed == 'true'
     permissions:
       contents: read
       pages: write
