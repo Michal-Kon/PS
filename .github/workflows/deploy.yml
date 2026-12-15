@@ -1,4 +1,5 @@
-# Publikuje stronę (index.html + data/ + zasiegi/) na GitHub Pages.
+# Publikuje stronę (index.html, zasiegi.js, data/, zasiegi/) na GitHub Pages.
+# Dane zasięgów pobiera z wydania „zasiegi-dane” (tworzy je workflow zasiegi.yml).
 # Uruchamia się po każdej zmianie na gałęzi main, ręcznie
 # albo z workflow aktualizacji danych.
 name: Publikacja strony
@@ -33,7 +34,17 @@ jobs:
           mkdir _site
           cp index.html _site/
           cp -r data _site/
+          cp zasiegi.js _site/
           cp -r zasiegi _site/
+      - name: Dołącz dane zasięgów z wydania „zasiegi-dane”
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download zasiegi-dane -p zasiegi-data.zip -D "$RUNNER_TEMP" -R "$GITHUB_REPOSITORY"; then
+            mkdir -p _site/zasiegi/data && unzip -q -o "$RUNNER_TEMP/zasiegi-data.zip" -d _site/zasiegi/data
+          else
+            echo "::warning::Brak danych zasięgów – uruchom workflow „Zasięgi 5 minut”."
+          fi
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

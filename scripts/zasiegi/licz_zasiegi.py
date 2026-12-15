@@ -3,10 +3,12 @@
 Sieć dróg i ścieżek: Overture Maps (dane OpenStreetMap), budynki: BDOT10k (GUGiK),
 poza województwem budynki z Overture Maps. Wynik: zasiegi/data/*.json.
 
-Użycie: python3 scripts/zasiegi/licz_zasiegi.py 2405011 2466011 ...
-Pliki pośrednie trafiają do katalogu $ZASIEGI_CACHE (domyślnie /tmp/zasiegi_cache).
+Użycie: python3 scripts/zasiegi/licz_zasiegi.py [TERYT gminy ...]   (bez argumentów: całe województwo)
+Pliki pośrednie trafiają do $ZASIEGI_CACHE (domyślnie /tmp/zasiegi_cache), wynik do $ZASIEGI_OUT
+(domyślnie zasiegi/data). Liczba procesów: $ZASIEGI_JOBS (domyślnie liczba rdzeni).
 """
-import glob, heapq, json, os, sys, time, zipfile, urllib.request
+import glob, heapq, json, os, pickle, sys, time, zipfile, urllib.request
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from collections import defaultdict
 import numpy as np, shapely, shapefile
 import pyarrow.dataset as ds, pyarrow.fs as pfs, pyarrow.compute as pc, pyarrow.parquet as pq
@@ -17,8 +19,16 @@ from shapely.strtree import STRtree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CACHE = os.environ.get('ZASIEGI_CACHE', '/tmp/zasiegi_cache')
-OUT = os.path.join(ROOT, 'zasiegi', 'data')
-OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0'
+OUT = os.environ.get('ZASIEGI_OUT', os.path.join(ROOT, 'zasiegi', 'data'))
+
+def overture_release():
+    """Najnowsze wydanie Overture Maps (starsze są po kilku miesiącach usuwane z S3)."""
+    fs = pfs.S3FileSystem(anonymous=True, region='us-west-2')
+    rel = [i.base_name for i in fs.get_file_info(pfs.FileSelector('overturemaps-us-west-2/release/')) if i.type == pfs.FileType.Directory]
+    return max(rel)
+OVERTURE_REL = os.environ.get('ZASIEGI_OVERTURE') or overture_release()
+os.environ['ZASIEGI_OVERTURE'] = OVERTURE_REL  # procesy potomne używają tego samego wydania
+OVERTURE = f'overturemaps-us-west-2/release/{OVERTURE_REL}'
 BDOT_URL = 'https://opendata.geoportal.gov.pl/bdot10k/schemat2021/SHP/24/{}_SHP.zip'
 
 SPEEDS = {'sprawni': 1.4, 'dzieci': 1.1, 'seniorzy': 0.9}  # m/s
@@ -57,6 +67,9 @@ def overture(kind, bbox, name):
     return pq.read_table(path).to_pylist()
 
 def bdot(powiat):
+    pkl = f'{CACHE}/bdot/{powiat}.pkl'
+    if os.path.exists(pkl):
+        return pickle.load(open(pkl, 'rb'))
     shp = glob.glob(f'{CACHE}/bdot/*{powiat}__OT_BUBD_A.shp')
     if not shp:
         z = f'{CACHE}/bdot/{powiat}.zip'
@@ -72,6 +85,7 @@ def bdot(powiat):
         if sr.record[0] == 'zniszczony': continue
         g = shape(sr.shape.__geo_interface__)
         out.append((g if g.is_valid else g.buffer(0), sr.record[1] == 'budynki mieszkalne'))
+    pickle.dump(out, open(pkl + '.tmp', 'wb')); os.replace(pkl + '.tmp', pkl)
     return out
 
 def build_graph(segs):
@@ -131,84 +145,105 @@ def reach(edges, adj, etree, start_geom):
         res[name] = unary_union([l for l in lines if not l.is_empty])
     return res, d0
 
-def main(gminy_kody):
-    os.makedirs(f'{CACHE}/bdot', exist_ok=True); os.makedirs(OUT, exist_ok=True)
+def load_static():
     G = {f['properties']['kod']: f for f in json.load(open(f'{ROOT}/data/gminy.json'))['features']}
     PW = {f['properties']['kod']: f for f in json.load(open(f'{ROOT}/data/powiaty.json'))['features']}
     WOJ = to_m(shape(json.load(open(f'{ROOT}/data/woj.json'))['features'][0]['geometry']))
-    pdata = json.load(open(f'{ROOT}/data/points.json'))
+    return G, PW, WOJ, json.load(open(f'{ROOT}/data/points.json'))
+
+def licz_gmine(kod):
+    G, PW, WOJ, pdata = load_static()
+    t0 = time.time()
+    gm = to_m(shape(G[kod]['geometry'])); area = gm.buffer(MARGIN)
+    bbox = to_deg(area).bounds
+    # budynki: BDOT10k z powiatów w zasięgu, poza województwem z Overture Maps
+    powiaty = [k for k, f in PW.items() if to_m(shape(f['geometry'])).intersects(area)]
+    blds = [(g, m) for p in powiaty for g, m in bdot(p) if g.intersects(area)]
+    btree0 = STRtree([g for g, _ in blds])
+    foreign = 0
+    if not WOJ.buffer(-50).contains(area):
+        for b in overture('bld', bbox, kod):
+            g = to_m(shapely.from_wkb(b['geometry']))
+            if not g.is_valid: g = g.buffer(0)
+            if g.intersects(area) and not WOJ.contains(g.centroid) and not len(btree0.query(g, predicate='intersects')):
+                blds.append((g, False)); foreign += 1
+    geoms = [g for g, _ in blds]; btree = STRtree(geoms)
+    # punkty -> obiekty (budynek albo sam punkt)
+    objs = {}
+    for la, lo, av, k, adr, pid in pdata['points']:
+        if k != kod: continue
+        P = Point(fw.transform(lo, la))
+        inside = btree.query(P, predicate='within')
+        bi = int(inside[0]) if len(inside) else None
+        if bi is None and geoms:
+            j = int(btree.nearest(P))
+            if geoms[j].distance(P) <= SNAP_BLD: bi = j
+        key = f'b{bi}' if bi is not None else pid
+        o = objs.setdefault(key, {'bi': bi, 'P': P, 'pts': []})
+        o['pts'].append([la, lo, av, adr, pid])
+    if objs: edges, adj, etree = build_graph(overture('seg', bbox, kod))
+    else: edges = []
+    feats = []; layers = defaultdict(list)
+    res_flags = {s: defaultdict(int) for s in SPEEDS}
+    for n_obj, (key, o) in enumerate(objs.items()):
+        start = geoms[o['bi']] if o['bi'] is not None else o['P']
+        nets, d0 = reach(edges, adj, etree, start)
+        mask = 0
+        for p in o['pts']: mask |= 1 << p[2]
+        zones = {}
+        for s, net in nets.items():
+            z = net.buffer(HALF, quad_segs=4)
+            obst = [geoms[i] for i in btree.query(z, predicate='intersects') if i != o['bi']]
+            if obst: z = z.difference(unary_union(obst))
+            z = z.simplify(1.0)
+            zones[s] = z
+            for i in btree.query(z.buffer(0.5), predicate='intersects'):
+                if blds[i][1] and i != o['bi']: res_flags[s][int(i)] |= mask
+            for a in range(3):
+                if mask >> a & 1: layers[(s, a)].append(z)
+        feats.append({'id': key, 'pts': o['pts'], 'wyj': round(d0, 1),
+                      'start': 'budynek' if o['bi'] is not None else 'punkt',
+                      'bud': mapping(rnd(to_deg(geoms[o['bi']]))) if o['bi'] is not None else None,
+                      'z': {s: mapping(rnd(to_deg(z))) for s, z in zones.items()},
+                      'km': {s: round(nets[s].length / 1000, 2) for s in nets}})
+    # budynki mieszkalne w gminie: liczniki wg maski dostępności punktów (bity 0/1/2)
+    in_gm = [i for i in btree.query(gm, predicate='intersects') if blds[i][1] and gm.contains(geoms[i].representative_point())]
+    stats = {}
+    for s in SPEEDS:
+        cnt = [0] * 8
+        for i in in_gm: cnt[res_flags[s].get(int(i), 0)] += 1
+        stats[s] = cnt
+    cov = [{'type': 'Feature', 'properties': {'g': s, 'a': a},
+            'geometry': mapping(rnd(to_deg(unary_union(zs).simplify(1.5))))} for (s, a), zs in layers.items()]
+    json.dump({'type': 'FeatureCollection', 'features': cov}, open(f'{OUT}/pokrycie_{kod}.json', 'w'), separators=(',', ':'))
+    json.dump(feats, open(f'{OUT}/obiekty_{kod}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+    print(kod, G[kod]['properties']['nazwa'], 'obiekty', len(objs), 'krawędzie', len(edges), 'budynki', len(blds), f'{time.time()-t0:.0f}s', flush=True)
+    return kod, {'nazwa': G[kod]['properties']['nazwa'], 'powiat': kod[:4], 'punkty': sum(len(o['pts']) for o in objs.values()),
+                 'obiekty': len(objs), 'mieszkalne': len(in_gm), 'w_zasiegu': stats, 'budynki_zagr': foreign}
+
+def main(gminy_kody):
+    os.makedirs(f'{CACHE}/bdot', exist_ok=True); os.makedirs(OUT, exist_ok=True)
+    G, PW, WOJ, pdata = load_static()
+    if not gminy_kody: gminy_kody = sorted(G)
     meta_path = f'{OUT}/meta.json'
     meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {'gminy': {}}
     meta.update({'date': pdata['date'], 'predkosci': SPEEDS, 'czas_s': T, 'pas_m': HALF, 'schody': STEP_F,
-                 'zrodla': {'siec': 'Overture Maps 2026-11-18 (OpenStreetMap)', 'budynki': 'BDOT10k GUGiK; poza woj. Overture Maps'}})
-    for kod in gminy_kody:
-        t0 = time.time()
-        gm = to_m(shape(G[kod]['geometry'])); area = gm.buffer(MARGIN)
-        bbox = to_deg(area).bounds
-        # budynki
-        powiaty = [k for k, f in PW.items() if to_m(shape(f['geometry'])).intersects(area)]
-        blds = [(g, m) for p in powiaty for g, m in bdot(p) if g.intersects(area)]
-        btree0 = STRtree([g for g, _ in blds])
-        foreign = 0
-        if not WOJ.buffer(-50).contains(area):
-            for b in overture('bld', bbox, kod):
-                g = to_m(shapely.from_wkb(b['geometry']))
-                if not g.is_valid: g = g.buffer(0)
-                if g.intersects(area) and not WOJ.contains(g.centroid) and not len(btree0.query(g, predicate='intersects')):
-                    blds.append((g, False)); foreign += 1
-        geoms = [g for g, _ in blds]; btree = STRtree(geoms)
-        edges, adj, etree = build_graph(overture('seg', bbox, kod))
-        # punkty -> obiekty (budynek albo sam punkt)
-        objs = {}
-        for la, lo, av, k, adr, pid in pdata['points']:
-            if k != kod: continue
-            P = Point(fw.transform(lo, la))
-            inside = btree.query(P, predicate='within')
-            bi = int(inside[0]) if len(inside) else None
-            if bi is None:
-                j = int(btree.nearest(P))
-                if geoms[j].distance(P) <= SNAP_BLD: bi = j
-            key = f'b{bi}' if bi is not None else pid
-            o = objs.setdefault(key, {'bi': bi, 'P': P, 'pts': []})
-            o['pts'].append([la, lo, av, adr, pid])
-        feats = []; layers = defaultdict(list); touched = {s: defaultdict(int) for s in SPEEDS}
-        res_flags = {s: defaultdict(int) for s in SPEEDS}
-        for key, o in objs.items():
-            start = geoms[o['bi']] if o['bi'] is not None else o['P']
-            nets, d0 = reach(edges, adj, etree, start)
-            mask = 0
-            for p in o['pts']: mask |= 1 << p[2]
-            zones = {}
-            for s, net in nets.items():
-                z = net.buffer(HALF, quad_segs=4)
-                obst = [geoms[i] for i in btree.query(z, predicate='intersects') if i != o['bi']]
-                if obst: z = z.difference(unary_union(obst))
-                z = z.simplify(1.0)
-                zones[s] = z
-                for i in btree.query(z.buffer(0.5), predicate='intersects'):
-                    if blds[i][1] and i != o['bi']: res_flags[s][int(i)] |= mask
-                for a in range(3):
-                    if mask >> a & 1: layers[(s, a)].append(z)
-            feats.append({'id': key, 'pts': o['pts'], 'wyj': round(d0, 1),
-                          'start': 'budynek' if o['bi'] is not None else 'punkt',
-                          'bud': mapping(rnd(to_deg(geoms[o['bi']]))) if o['bi'] is not None else None,
-                          'z': {s: mapping(rnd(to_deg(z))) for s, z in zones.items()},
-                          'km': {s: round(nets[s].length / 1000, 2) for s in nets}})
-        # statystyka budynków mieszkalnych w gminie: liczniki wg maski dostępności (bity 0/1/2)
-        in_gm = [i for i in btree.query(gm, predicate='intersects') if blds[i][1] and gm.contains(geoms[i].representative_point())]
-        stats = {}
-        for s in SPEEDS:
-            cnt = [0] * 8
-            for i in in_gm: cnt[res_flags[s].get(int(i), 0)] += 1
-            stats[s] = cnt
-        cov = [{'type': 'Feature', 'properties': {'g': s, 'a': a},
-                'geometry': mapping(rnd(to_deg(unary_union(zs).simplify(1.5))))} for (s, a), zs in layers.items()]
-        json.dump({'type': 'FeatureCollection', 'features': cov}, open(f'{OUT}/pokrycie_{kod}.json', 'w'), separators=(',', ':'))
-        json.dump(feats, open(f'{OUT}/obiekty_{kod}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
-        meta['gminy'][kod] = {'nazwa': G[kod]['properties']['nazwa'], 'powiat': kod[:4], 'punkty': sum(len(o['pts']) for o in objs.values()),
-                              'obiekty': len(objs), 'mieszkalne': len(in_gm), 'w_zasiegu': stats, 'budynki_zagr': foreign}
-        print(kod, G[kod]['properties']['nazwa'], 'obiekty', len(objs), 'krawędzie', len(edges), 'budynki', len(blds), f'{time.time()-t0:.0f}s')
-    json.dump(meta, open(meta_path, 'w'), ensure_ascii=False, separators=(',', ':'))
+                 'zrodla': {'siec': f'Overture Maps {OVERTURE_REL[:10]} (OpenStreetMap)', 'budynki': 'BDOT10k GUGiK; poza woj. Overture Maps'}})
+    # najpierw pobrania BDOT10k (kolejno, żeby procesy nie pobierały tego samego), potem liczenie równolegle
+    for p in sorted(PW):
+        if not os.path.exists(f'{CACHE}/bdot/{p}.pkl'): bdot(p)
+    # największe gminy najpierw, żeby procesy kończyły równo
+    n = defaultdict(int)
+    for p in pdata['points']: n[p[3]] += 1
+    gminy_kody = sorted(gminy_kody, key=lambda k: -n[k])
+    # jeden proces na gminę (max_tasks_per_child=1) zwalnia pamięć po dużych miastach;
+    # przy braku pamięci wykonawca zgłasza błąd zamiast czekać w nieskończoność
+    jobs = int(os.environ.get('ZASIEGI_JOBS', max(1, min(os.cpu_count(), 3))))
+    with ProcessPoolExecutor(jobs, max_tasks_per_child=1) as ex:
+        for fut in as_completed([ex.submit(licz_gmine, k) for k in gminy_kody]):
+            kod, entry = fut.result()
+            meta['gminy'][kod] = entry
+            json.dump(meta, open(meta_path, 'w'), ensure_ascii=False, separators=(',', ':'))
 
 if __name__ == '__main__':
     main(sys.argv[1:])

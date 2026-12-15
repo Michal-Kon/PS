@@ -171,6 +171,22 @@ tbody tr{cursor:pointer}
 .ckp span,.ckp small{display:block;font-size:13px;color:var(--mute)}.ckp em{font-style:normal;font-weight:600;color:var(--ink)}
 .cseg{flex-wrap:wrap;margin-bottom:10px;border-radius:8px}.cseg button{min-height:40px}
 table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right}table.cpos tbody tr{cursor:default}
+#zMap{height:min(72vh,720px);min-height:420px;border:1px solid var(--line);border-radius:10px;background:var(--map)}
+.zcov{opacity:.42}
+.zas .seg button:disabled{color:var(--mute);opacity:.5;cursor:default}
+.zerr{display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:var(--mute);font-size:14px}
+.zas h3{margin:0 0 8px}
+.zsp{display:flex;flex-direction:column;gap:6px}
+.zsp label{display:flex;gap:9px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px;background:var(--bg)}
+.zsp label:has(input:checked){border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.zsp input{margin:0}.zsw{width:14px;height:14px;border-radius:3px;flex:none}
+.zsp .r{margin-left:auto;color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right}
+.zacc label{display:flex;gap:6px;align-items:center;font-size:14px;min-height:32px;cursor:pointer}
+.zbig{font:600 30px/1.1 "Source Serif 4",Georgia,serif;margin:4px 0 6px}
+.zm{font-size:12.5px;color:var(--mute);margin-top:6px}
+#zStats>table td{padding:3px 0;border:0;text-align:right}#zStats>table td:first-child{text-align:left}
+.zozo{margin:6px 0 8px;padding:0;list-style:none;font-size:13px;max-height:160px;overflow:auto}
+.ztbl{max-height:300px;overflow:auto;margin-top:10px;border-top:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -187,7 +203,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 </div></header>
 
 <nav class="tabs" role="tablist" aria-label="Widok">
-<div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button><button role="tab" id="tab-cmp" aria-selected="false" aria-controls="view-cmp">Porównanie</button><button role="tab" id="tab-rep" aria-selected="false" aria-controls="view-rep">Raporty</button></div>
+<div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-zas" aria-selected="false" aria-controls="view-zas">Zasięgi</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button><button role="tab" id="tab-cmp" aria-selected="false" aria-controls="view-cmp">Porównanie</button><button role="tab" id="tab-rep" aria-selected="false" aria-controls="view-rep">Raporty</button></div>
 </nav>
 
 <main id="view-map" role="tabpanel" aria-labelledby="tab-map">
@@ -215,6 +231,23 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <h3 id="tblTitle">Ranking jednostek</h3>
 <div class="tbl"><table id="tbl"><thead><tr><th data-k="name">Jednostka</th><th data-k="n">Punkty</th><th data-k="pop">Ludność</th><th data-k="per10k">Na 10 tys.</th></tr></thead><tbody></tbody></table></div>
 </div>
+</aside>
+</main>
+
+<main id="view-zas" class="zas" role="tabpanel" aria-labelledby="tab-zas" hidden>
+<section>
+<div class="bar">
+<div class="seg" id="zLvl" role="group" aria-label="Widok zasięgów"><button data-l="woj" aria-pressed="true">Województwo</button><button data-l="pow" aria-pressed="false">Powiat</button><button data-l="gm" aria-pressed="false">Gmina</button><button data-l="pt" aria-pressed="false" disabled>Punkt</button></div>
+<select id="zPow" aria-label="Powiat" hidden></select><select id="zGm" aria-label="Gmina" hidden></select>
+</div>
+<div class="mapwrap"><div id="zMap"><div class="zerr">Wczytywanie zasięgów…</div></div></div>
+<div class="legend" id="zLeg"></div>
+</section>
+<aside>
+<div class="card"><h3>Kto idzie</h3><div class="zsp" id="zSp"></div>
+<h3 style="margin-top:14px">Dostępność punktów</h3><div class="zacc" id="zAcc"></div></div>
+<div class="card"><h2 id="zH">Województwo śląskie</h2><div id="zStats"></div></div>
+<p class="hint" id="zNote"></p>
 </aside>
 </main>
 
@@ -262,6 +295,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="zasiegi.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -482,17 +516,18 @@ function tabs(){
   $('#stUnit').innerHTML=`<option value="24">województwo śląskie</option><optgroup label="Powiaty">${pw.map(u=>`<option value="${u.kod}">${esc(u.name)}</option>`).join('')}</optgroup><optgroup label="Gminy">${gm.map(u=>`<option value="${u.kod}">${esc(u.name)}${units[u.parent].name!==u.name?' ('+esc(units[u.parent].name)+')':''}</option>`).join('')}</optgroup>`;
   $('#stUnit').onchange=e=>select(units[e.target.value]);
   rInit();
-  const V={map:['#view-map','#tab-map',''],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty']};
+  const V={map:['#view-map','#tab-map',''],zas:['#view-zas','#tab-zas','#zasiegi'],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty']};
   const show=v=>{const was=statsOn;statsOn=v==='stats';
     for(const k in V){$(V[k][0]).hidden=k!==v;$(V[k][1]).setAttribute('aria-selected',k===v)}
     document.body.classList.toggle('rep-on',v==='rep');
     if(v==='stats')stats();
     else if(v==='cmp')cmpView();
+    else if(v==='zas')ZAS.show();
     else if(v==='rep'){if(selected)RP.kod=selected.kod;rShow()}
     else{map.invalidateSize();if(selected&&selected.kod!=='24')map.fitBounds(L.geoJSON(selected.f).getBounds(),{maxZoom:12,padding:[20,20]});else home()}
     const hh=v==='rep'&&rMode==='err'?'#bledy':V[v][2];if(location.hash!==hh)history.replaceState(null,'',hh||location.pathname)};
-  $('#tab-map').onclick=()=>show('map');$('#tab-stats').onclick=()=>show('stats');$('#tab-rep').onclick=()=>show('rep');$('#tab-cmp').onclick=()=>show('cmp');
-  if(location.hash==='#statystyki')show('stats');else if(location.hash==='#porownanie')show('cmp');else if(location.hash==='#raporty')show('rep');else if(location.hash==='#bledy'){rMode='err';rModeUI();show('rep')}
+  $('#tab-map').onclick=()=>show('map');$('#tab-zas').onclick=()=>show('zas');$('#tab-stats').onclick=()=>show('stats');$('#tab-rep').onclick=()=>show('rep');$('#tab-cmp').onclick=()=>show('cmp');
+  if(location.hash==='#zasiegi')show('zas');else if(location.hash==='#statystyki')show('stats');else if(location.hash==='#porownanie')show('cmp');else if(location.hash==='#raporty')show('rep');else if(location.hash==='#bledy'){rMode='err';rModeUI();show('rep')}
 }
 // ---------- zakładka Raporty ----------
 const RP={kod:'24',per:'all',from:0,to:0};
