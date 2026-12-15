@@ -124,6 +124,10 @@ tbody tr{cursor:pointer}
 #rep .rref td:first-child{color:#3a434d}.rsc{overflow-x:auto}
 .r2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}@media(max-width:700px){.r2{grid-template-columns:minmax(0,1fr)}}
 #rep td.up{color:#1a7f37;font-weight:600}#rep td.down{color:#b42318;font-weight:600}
+.vbar{background:#f6f8fa;border:1px solid var(--l);border-radius:8px;padding:10px 12px;margin:0 0 10px}.vbar p{margin:0 0 8px;font-size:13px}.vbar div{display:flex;gap:8px;flex-wrap:wrap}.vbar input{flex:1;min-width:220px;font:15px Inter,sans-serif;min-height:40px;padding:0 10px;border:1px solid #c3ccd5;border-radius:8px;background:#fff;color:#121212}
+.vbar #vMsg{margin-top:6px}.vck{width:18px;height:18px;vertical-align:-4px;margin:0 4px 0 0;cursor:pointer}
+.vdet{margin-top:18px;border:1px solid var(--l);border-radius:8px;padding:10px 14px}.vdet summary{cursor:pointer;font-weight:600;color:#1a7f37;min-height:32px;display:flex;align-items:center}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
 .sev{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;color:#fff;white-space:nowrap}.sev.s0{background:#c0392b}.sev.s1{background:#b06f00}.sev.s2{background:#6b7785}
 .etab td,.etab th{text-align:left!important}.etab td{vertical-align:top;font-size:12.5px}.etab td small{color:var(--m)}.etab td.uw{min-width:110px;border-left:1px dashed var(--l)}.etab a{color:#0b3d91}
 .rflt{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
@@ -194,7 +198,7 @@ tbody tr{cursor:pointer}
 <span class="seg" id="rPer" role="group" aria-label="Okres raportu"><button id="rp-all" aria-pressed="true">Cała historia</button><button id="rp-m" aria-pressed="false">Ostatni miesiąc</button><button id="rp-q" aria-pressed="false">Ostatni kwartał</button><button id="rp-od" aria-pressed="false">Od–do</button></span>
 <span id="rOd" hidden><label>od <select id="rFrom" aria-label="Początek okresu"></select></label> <label>do <select id="rTo" aria-label="Koniec okresu"></select></label></span>
 <span class="sp"></span>
-<button class="btn" id="rPrint">Drukuj / zapisz PDF</button><button class="btn" id="rXls">Eksport do Excela</button>
+<button class="btn" id="rPrint">Drukuj / zapisz PDF</button><button class="btn" id="rXls">Eksport do Excela</button><button class="btn" id="rDoc">Eksport do Worda</button>
 </div>
 <article id="rep"></article>
 </section>
@@ -587,7 +591,7 @@ function rInit(){
   ['all','m','q','od'].forEach(p=>$('#rp-'+p).onclick=()=>{RP.per=p;rPeriodUI();rRender()});
   $('#rFrom').onchange=e=>{RP.from=+e.target.value;rRender()};$('#rTo').onchange=e=>{RP.to=+e.target.value;rRender()};
   $('#rPrint').onclick=()=>window.print();
-  $('#rXls').onclick=rExcel;
+  $('#rXls').onclick=rExcel;$('#rDoc').onclick=rWord;
   rModeUI();
 }
 function rFile(u,d){return u.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'-')+'-'+d}
@@ -624,6 +628,7 @@ const BT={poza:[0,'Współrzędne poza województwem','Sprawdzić i poprawić ws
   przesuniecie:[1,'Przesunięcie ponad 500 m','Potwierdzić nowe położenie punktu.'],
   usuniety:[2,'Punkt usunięty','Potwierdzić, że punkt przestał istnieć.'],
   gmina_bez:[2,'Gmina bez punktów','Ustalić, czy w gminie są obiekty, które powinny być w zbiorze.']};
+const VER=new Set(['wspolrzedne','adres_dup','przesuniecie','gmina_bez']);
 const SEV=['Błędy','Do weryfikacji','Braki'],SCOL=['#c0392b','#d68a00','#6b7785'];
 let ERR=null,rMode='stat';
 const getErr=()=>ERR?Promise.resolve(ERR):get('bledy.json').then(d=>ERR=d);
@@ -663,13 +668,108 @@ function eRender(){
   <section class="pb"><h3>Liczba problemów w kolejnych odczytach</h3>${sevLeg}${svgArea([0,1,2].map(k=>H.map(c=>c[k])),labs,tip,SCOL)}<p class="rn">Usunięte punkty i przesunięcia są pokazywane przez ${90} dni od zdarzenia.</p></section>
   ${glShow.length>1?`<section><h3>${lv==='woj'?'15 gmin z największą liczbą problemów':'Problemy w gminach powiatu'}</h3><table class="rref"><thead><tr><th>Gmina</th>${SEV.map(s=>`<th>${s}</th>`).join('')}<th>Razem</th></tr></thead><tbody>${glShow.map(r=>`<tr><td>${esc(r.g.name)}</td>${r.c.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(r.t)}</b></td></tr>`).join('')}</tbody></table></section>`:''}
   <section class="pb"><h3>Lista do sprawdzenia (${fmt(rows.length)})</h3>
+  ${rows.some(x=>VER.has(x.t))?`<div class="vbar noprint"><p>Pozycje, które sprawdziłeś i które są prawidłowe (np. kilka klatek pod jednym adresem), zaznacz w pierwszej kolumnie, wpisz uwagę i kliknij przycisk. Zaznaczenie jednego punktu obejmuje całą grupę (ten sam adres lub te same współrzędne). Błędów nie da się oznaczyć – trzeba je poprawić w źródle.</p>
+  <div><input id="vNote" maxlength="300" placeholder="Uwaga (wymagana), np. 3 klatki w jednym bloku" aria-label="Uwaga do weryfikacji"><button class="btn" id="vGo" disabled>Oznacz jako prawidłowe</button></div><p id="vMsg" class="rn" role="status"></p></div>`:''}
   <div class="rflt noprint">${SEV.map((s,i)=>`<label class="ck"><input type="checkbox" data-s="${i}" checked> ${s} (${fmt(cnt[i])})</label>`).join('')}</div>
   <div class="rsc"><table id="eTab" class="etab"><thead><tr><th>Lp.</th><th>Identyfikator</th><th>Adres</th><th>Gmina</th><th>Problem</th><th>Co sprawdzić</th><th>Wykryto</th><th>Uwagi gminy</th></tr></thead><tbody>
-  ${rows.map((x,i)=>`<tr data-s="${x.s}"><td>${i+1}</td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td><span class="sev s${x.s}">${BT[x.t]?BT[x.t][1]:esc(x.t)}</span><br><small>${esc(x.d)}</small></td><td>${BT[x.t]?BT[x.t][2]:''}</td><td>${pd(x.od)}</td><td class="uw"></td></tr>`).join('')}</tbody></table></div></section>
-  <footer class="rf">Źródło: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058). Problemy wykrywane automatycznie przy cotygodniowej aktualizacji; „Wykryto” to data pierwszego wykrycia. Kolumna „Uwagi gminy” do uzupełnienia.</footer>`;
-  const flt=()=>{const on=[...document.querySelectorAll('.rflt input')].filter(c=>c.checked).map(c=>c.dataset.s);let n=0;document.querySelectorAll('#eTab tbody tr').forEach(tr=>{const v=on.includes(tr.dataset.s);tr.hidden=!v;if(v)tr.cells[0].textContent=++n})};
+  ${rows.map((x,i)=>`<tr data-s="${x.s}"${x.k?` data-g="${esc(x.t+'|'+x.k)}"`:''}><td>${VER.has(x.t)&&x.k?`<input type="checkbox" class="vck noprint" aria-label="Zaznacz do oznaczenia jako prawidłowe"> `:''}<span class="lp">${i+1}</span></td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td><span class="sev s${x.s}">${BT[x.t]?BT[x.t][1]:esc(x.t)}</span><br><small>${esc(x.d)}</small></td><td>${BT[x.t]?BT[x.t][2]:''}</td><td>${pd(x.od)}</td><td class="uw"></td></tr>`).join('')}</tbody></table></div></section>
+  <footer class="rf">Źródło: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058). Problemy wykrywane automatycznie przy cotygodniowej aktualizacji; „Wykryto” to data pierwszego wykrycia. Kolumna „Uwagi gminy” do uzupełnienia.</footer>
+  ${zwS(u)}`;
+  const flt=()=>{const on=[...document.querySelectorAll('.rflt input')].filter(c=>c.checked).map(c=>c.dataset.s);let n=0;document.querySelectorAll('#eTab tbody tr').forEach(tr=>{const v=on.includes(tr.dataset.s);tr.hidden=!v;if(v)tr.querySelector('.lp').textContent=++n})};
   document.querySelectorAll('.rflt input').forEach(c=>c.onchange=flt);
+  vBind(rows);
   E.rows=rows;RP.lastE=E;
+}
+// --- weryfikacja: zgłoszenie (issue) w repozytorium, które zapisuje automat ---
+function repoSlug(){const h=location.hostname,p=location.pathname.split('/').filter(Boolean);return h.endsWith('.github.io')&&p[0]?h.split('.')[0]+'/'+p[0]:'Michal-Kon/PS'}
+function openIssue(title,text,data,msg){
+  const body=`${text}\n\nNie zmieniaj bloku poniżej – na jego podstawie automat zapisze zmianę.\n\n\`\`\`json\n${JSON.stringify(data)}\n\`\`\`\n`;
+  const url=`https://github.com/${repoSlug()}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  if(url.length>7500){msg.textContent='Zaznaczono zbyt wiele pozycji naraz. Podziel je na mniejsze części (np. po jednej gminie).';return}
+  window.open(url,'_blank','noopener');
+  msg.textContent='Otworzyło się zgłoszenie na GitHubie. Kliknij tam zielony przycisk „Create”. Po ok. 2 minutach odśwież tę stronę, a zmiana będzie widoczna.';
+}
+function vBind(rows){
+  const go=$('#vGo');if(!go)return;
+  const by=new Map();rows.forEach(x=>{if(x.k){const g=x.t+'|'+x.k;if(!by.has(g))by.set(g,[]);by.get(g).push(x)}});
+  const sel=()=>[...new Set([...document.querySelectorAll('#eTab tr[data-g] .vck:checked')].map(c=>c.closest('tr').dataset.g))];
+  const upd=()=>{const n=sel().length,ok=n&&$('#vNote').value.trim();go.disabled=!ok;go.textContent=`Oznacz jako prawidłowe${n?` (${n} ${n===1?'grupa':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'grupy':'grup'})`:''}`};
+  document.querySelectorAll('#eTab .vck').forEach(c=>c.onchange=()=>{const g=c.closest('tr').dataset.g;document.querySelectorAll('#eTab tr[data-g]').forEach(tr=>{if(tr.dataset.g===g)tr.querySelector('.vck').checked=c.checked});upd()});
+  $('#vNote').oninput=upd;
+  go.onclick=()=>{
+    const gs=sel(),note=$('#vNote').value.trim();if(!gs.length||!note)return;
+    const poz=gs.map(g=>{const xs=by.get(g),x=xs[0];return{t:x.t,k:x.k,ids:xs.map(y=>y.id).filter(Boolean),g:x.g,opis:x.t==='gmina_bez'?gName(x.g):x.a}});
+    const lst=poz.map(p=>`- ${BT[p.t][1]}: ${p.opis} (${p.ids.length||'cała gmina'}${p.ids.length?' pkt':''})`).join('\n');
+    openIssue(`Weryfikacja: ${poz.length} ${poz.length===1?'pozycja':'pozycji'} jako prawidłowe`,`Oznaczenie jako prawidłowe z raportu błędów.\n\nUwaga: ${note}\n\n${lst}`,{akcja:'dodaj',uwaga:note,pozycje:poz},$('#vMsg'));
+  };
+}
+function zwS(u){
+  const zw=(ERR.zw||[]).filter(x=>u.kod==='24'||inU(u,x.g));if(!zw.length)return '';
+  const by=new Map();zw.forEach(x=>{const n=x.zw.nr;if(!by.has(n))by.set(n,[]);by.get(n).push(x)});
+  return `<details class="vdet noprint"><summary>Zweryfikowane jako prawidłowe (${fmt(by.size)} ${by.size===1?'pozycja':'pozycji'}, ${fmt(zw.length)} ${zw.length===1?'punkt':zw.length%10>=2&&zw.length%10<=4&&(zw.length%100<12||zw.length%100>14)?'punkty':'punktów'})</summary>
+  <p class="rn">Te pozycje nie są liczone jako problemy. Wrócą do raportu, gdy pod adresem lub w miejscu pojawi się nowy punkt albo któryś punkt zmieni adres lub położenie.</p>
+  <div class="rsc"><table class="etab"><thead><tr><th>Nr</th><th>Rodzaj</th><th>Gmina</th><th>Adres / miejsce</th><th>Punkty</th><th>Zweryfikowano</th><th>Uwaga</th><th></th></tr></thead><tbody>
+  ${[...by].map(([n,xs])=>{const x=xs[0];return `<tr><td>${n}</td><td>${BT[x.t]?BT[x.t][1]:esc(x.t)}</td><td>${esc(gName(x.g))}</td><td>${esc(x.t==='gmina_bez'?'cała gmina':x.a)}</td><td>${x.t==='gmina_bez'?'–':xs.length}</td><td>${pd(x.zw.data)}</td><td>${esc(x.zw.uwaga)}</td><td><button class="btn sm" data-nr="${n}">Cofnij</button></td></tr>`}).join('')}</tbody></table></div><p id="zMsg" class="rn" role="status"></p></details>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.vdet button[data-nr]');if(!b)return;const n=+b.dataset.nr;
+  openIssue(`Weryfikacja: cofnięcie nr ${n}`,`Cofnięcie weryfikacji nr ${n}. Pozycja wróci do raportu błędów.`,{akcja:'cofnij',nr:[n]},$('#zMsg'))});
+// ---------- eksport do Worda (.docx) ----------
+// Raport z ekranu przepisywany element po elemencie; wykresy i mapa jako obrazy PNG.
+const SVGP=['fill','fill-opacity','stroke','stroke-width','stroke-dasharray','opacity','font-size','font-weight','font-family','text-anchor','paint-order'];
+function svgPng(svg){
+  return new Promise((ok,no)=>{
+    const vb=svg.viewBox.baseVal,c=svg.cloneNode(true),a=[svg,...svg.querySelectorAll('*')],b=[c,...c.querySelectorAll('*')];
+    a.forEach((el,i)=>{const cs=getComputedStyle(el);b[i].setAttribute('style',SVGP.map(p=>`${p}:${cs.getPropertyValue(p)}`).join(';'));if(b[i].tagName==='title')b[i].remove()});
+    const k=2;c.setAttribute('width',vb.width*k);c.setAttribute('height',vb.height*k);c.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    c.insertAdjacentHTML('afterbegin',`<rect width="100%" height="100%" fill="#fff"/>`);
+    const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=vb.width*k;cv.height=vb.height*k;cv.getContext('2d').drawImage(img,0,0);
+      cv.toBlob(bl=>bl.arrayBuffer().then(buf=>ok({data:new Uint8Array(buf),w:vb.width,h:vb.height})),'image/png')};
+    img.onerror=()=>no(new Error('nie udało się zamienić wykresu na obraz'));
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));
+  });
+}
+async function rDocx(){
+  const D=docx,out=[],txt=el=>el.textContent.replace(/\s+/g,' ').trim(),W=9638; // szerokość tekstu A4 przy marginesach 14 mm (twip)
+  const P=(t,o={})=>new D.Paragraph({spacing:{after:o.after??80},alignment:o.al,shading:o.bg?{fill:o.bg,type:D.ShadingType.CLEAR,color:'auto'}:undefined,
+    border:o.bl?{left:{style:D.BorderStyle.SINGLE,size:24,color:o.bl,space:8}}:undefined,heading:o.h,
+    children:Array.isArray(t)?t:[new D.TextRun({text:t,size:o.sz||20,bold:o.b,italics:o.i,color:o.c})]});
+  const cell=(t,o={})=>new D.TableCell({shading:o.bg?{fill:o.bg,type:D.ShadingType.CLEAR,color:'auto'}:undefined,margins:{top:40,bottom:40,left:80,right:80},
+    width:o.w?{size:o.w,type:D.WidthType.DXA}:undefined,children:(Array.isArray(t)?t:[t]).map(x=>typeof x==='string'?P(x,{sz:o.sz||17,b:o.b,c:o.c,after:0}):x)});
+  const table=(rows,ws)=>new D.Table({width:{size:W,type:D.WidthType.DXA},columnWidths:ws,rows});
+  const leg=el=>P([...el.querySelectorAll('span')].flatMap(s=>{const b=s.querySelector('b');return[new D.TextRun({text:'■ ',color:b?rgbHex(getComputedStyle(b).backgroundColor):'000000',size:20}),new D.TextRun({text:txt(s)+'   ',size:17})]}));
+  const rgbHex=c=>{const m=c.match(/\d+/g);return m?m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join(''):'000000'};
+  async function walk(el){
+    for(const n of el.children){
+      if(n.matches('.noprint,.rflt,.vbar,details,script'))continue;
+      if(n.matches('.rh')){const t=n.querySelector('.rk'),h=n.querySelector('h2'),m=n.querySelector('.rm'),o=n.querySelector('.ro');
+        out.push(P(txt(t),{c:'C26F00',b:true,sz:18,after:0}),P(txt(h),{h:D.HeadingLevel.TITLE,sz:40,b:true,c:'0B3D91',after:40}),P(txt(m),{sz:16,c:'5A6470',after:40}),P(o.innerText.replace(/\n+/g,' · '),{sz:16,c:'5A6470',after:200}));continue}
+      if(n.tagName==='H3'){out.push(P(txt(n),{h:D.HeadingLevel.HEADING_2,sz:26,b:true,c:'0B3D91',after:80}));continue}
+      if(n.tagName==='H4'){out.push(P(txt(n),{b:true,sz:19}));continue}
+      if(n.matches('.rsum')){out.push(P(txt(n.querySelector('h3')),{h:D.HeadingLevel.HEADING_2,sz:26,b:true,c:'0B3D91'}),P(txt(n.querySelector('p')),{bg:'EEF3F6',bl:'F39200',after:160}));continue}
+      if(n.matches('.rkp')){const ks=[...n.children];out.push(table([new D.TableRow({children:ks.map(k=>cell([P(txt(k.querySelector('span')),{sz:16,c:'5A6470',after:0}),P(txt(k.querySelector('b')),{sz:30,b:true,after:0}),P(txt(k.querySelector('small')),{sz:15,c:'5A6470',after:0})],{w:W/ks.length}))})],ks.map(()=>W/ks.length)),P('',{after:120}));continue}
+      if(n.matches('.rlg')){out.push(leg(n));continue}
+      if(n.tagName==='svg'||n.tagName==='SVG'||n instanceof SVGElement){const im=await svgPng(n),w=620,h=Math.round(w*im.h/im.w),s=Math.min(1,560/h);
+        out.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,children:[new D.ImageRun({type:'png',data:im.data,transformation:{width:Math.round(w*s),height:Math.round(h*s)}})]}));continue}
+      if(n.matches('.rsb')){out.push(table([new D.TableRow({children:[cell(txt(n.children[0]),{w:3200,b:true}),cell(n.querySelector('.rbar').title||[...n.querySelectorAll('.rbar i')].map(i=>i.title).filter(Boolean).join(' · ')||'brak punktów',{w:6438})]})],[3200,6438]));continue}
+      if(n.tagName==='TABLE'){const rs=[...n.rows].filter(r=>!r.hidden),nc=Math.max(...rs.map(r=>r.cells.length)),wt=[...Array(nc)].map((_,j)=>4+Math.min(36,Math.max(...rs.map(r=>r.cells[j]?r.cells[j].innerText.length:0)))),sw=wt.reduce((a,b)=>a+b,0),ws=wt.map(v=>Math.floor(W*v/sw));
+        out.push(table(rs.map((r,i)=>new D.TableRow({tableHeader:i===0&&r.parentElement.tagName==='THEAD',children:[...r.cells].map(c=>cell(c.innerText.replace(/\s*\n\s*/g,' – ').trim(),{bg:c.tagName==='TH'?'F2F5F8':undefined,b:c.tagName==='TH',sz:c.tagName==='TH'?16:17}))})),ws),P('',{after:120}));continue}
+      if(n.tagName==='P'){out.push(P(txt(n),{sz:n.matches('.rn')?16:20,c:n.matches('.rn,.rem')?'5A6470':undefined,i:n.matches('.rem')}));continue}
+      if(n.tagName==='FOOTER'){out.push(P(txt(n),{sz:15,c:'5A6470'}));continue}
+      await walk(n);
+    }
+  }
+  await walk($('#rep'));
+  const doc=new D.Document({styles:{default:{document:{run:{font:'Calibri'}}}},sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:794,bottom:794,left:1134,right:1134}}},children:out}]});
+  return D.Packer.toBlob(doc);
+}
+function rWord(){
+  const b=$('#rDoc'),name=rMode==='err'&&RP.lastE?'bledy-'+rFile(RP.lastE.u,ERR.date):RP.last?'raport-'+rFile(RP.last.u,RP.last.he.date):'raport';
+  const run=()=>{b.disabled=true;b.textContent='Przygotowanie…';rDocx().then(bl=>{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name+'.docx';document.body.appendChild(a);a.click();a.remove()})
+    .catch(e=>{$('#rep').insertAdjacentHTML('afterbegin',`<p class="rn noprint">Nie udało się utworzyć pliku Word: ${esc(e.message)}</p>`)}).finally(()=>{b.disabled=false;b.textContent='Eksport do Worda'})};
+  if(window.docx)return run();
+  b.disabled=true;b.textContent='Przygotowanie…';const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/docx@9.16.2/dist/index.iife.js';
+  s.onload=run;s.onerror=()=>{b.disabled=false;b.textContent='Eksport do Worda';$('#rep').insertAdjacentHTML('afterbegin','<p class="rn noprint">Nie udało się wczytać biblioteki do tworzenia plików Word. Sprawdź połączenie z internetem.</p>')};
+  document.head.appendChild(s);
 }
 function eExcel(go){
   const E=RP.lastE,on=[...document.querySelectorAll('.rflt input')].filter(c=>c.checked).map(c=>+c.dataset.s);
