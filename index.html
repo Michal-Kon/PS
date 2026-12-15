@@ -1149,13 +1149,16 @@ function cmpRender(){
   $('#cToRep').onclick=()=>{rMode='cmp';rModeUI();$('#tab-rep').click();scrollTo(0,0)};
 }
 // ---------- pobieranie wykresów zakładki Porównanie jako PNG (zawsze białe tło, kolory jak w raporcie) ----------
+const CTIT={per10k:'Punkty schronienia na 10 tys. mieszkańców',per100:'Punkty schronienia na 100 km²',resid:'Wynik względem trendu gęstości zaludnienia',h24:'Udział punktów całodobowych',dyn:'Zmiana liczby punktów w okresie',gm0:'Odsetek gmin bez punktów schronienia',pmed:'Mediana powiatów – punkty na 10 tys. mieszkańców'};
+const CDESC={per10k:'Liczba punktów na 10 tys. mieszkańców (ludność GUS).',per100:'Liczba punktów na 100 km² powierzchni województwa.',resid:'O ile procent wynik na 10 tys. mieszkańców jest wyższy lub niższy od wartości wynikającej z trendu krajowego dla danej gęstości zaludnienia.',h24:'Udział punktów dostępnych całodobowo w ogólnej liczbie punktów.',dyn:'Zmiana liczby punktów od pierwszego do ostatniego odczytu.',gm0:'Odsetek gmin, w których nie ma żadnego punktu.',pmed:'Mediana wskaźnika na 10 tys. mieszkańców w powiatach województwa (także miastach na prawach powiatu).'};
+const cName=v=>v.name;
 const LACC=[['#0b3d91','Całodobowa'],['#f39200','Określone godziny'],['#7a6fd0','Na żądanie']];
 const LTYP=[['#0b3d91','miejskie'],['#f39200','miejsko-wiejskie'],['#7a6fd0','wiejskie']];
 function cPngSpecs(){
   const m=CMET.find(x=>x.k===cmpMet),P=CMP.P,f=CMP.W[cmpFoc],dd=`stan na ${pd(CMP.d1)}`;
   const mapLeg=()=>{const c=cClasses(m),t=c.t.map(v=>fmt(v,1));return c.pal.map((p,i)=>[p,(i===0?'< '+t[0]:i===4?'> '+t[3]:t[i-1]+' – '+t[i])+(m.u||'')])};
   return{
-    mapa:{t:`${{per10k:'Punkty schronienia na 10 tys. mieszkańców',per100:'Punkty schronienia na 100 km²',resid:'Wynik względem trendu gęstości zaludnienia',h24:'Udział punktów całodobowych',dyn:`Zmiana liczby punktów od ${pd(CMP.d0)}`,gm0:'Odsetek gmin bez punktów schronienia',pmed:'Mediana powiatów – punkty na 10 tys. mieszkańców'}[m.k]||m.l} – województwa, ${dd}`,f:'kartogram-ranking',fp:p=>p,m:m.k,c:[
+    mapa:{t:`${CTIT[m.k]||m.l} – województwa, ${dd}`,f:'kartogram-ranking',fp:p=>p,m:m.k,c:[
       {k:'kartogram',n:'Kartogram',s:()=>cMapSvg(m),l:mapLeg},
       {k:'ranking',n:'Ranking',s:()=>cRankSvg(m,P[m.k])}]},
     gestosc:{t:`Gęstość zaludnienia a punkty na 10 tys. mieszkańców, ${dd}`,f:'gestosc-zaludnienia',c:[
@@ -1222,8 +1225,7 @@ function cRepRender(){
     <p class="rflt noprint"><label>Województwo wyróżnione: ${cFocSel('rFoc')}</label></p>
     <section class="rsum"><h3>Podsumowanie</h3><p>${esc(S.join(' '))}</p></section>
     <div class="rkp">${kp.map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join('')}</div>
-    <section><h3>Punkty na 10 tys. mieszkańców – kartogram</h3>${cMapLeg(CMET[0])}<div style="max-width:500px;margin:0 auto">${cMapSvg(CMET[0])}</div></section>
-    <section class="pb"><h3>Ranking: punkty na 10 tys. mieszkańców</h3>${cRankSvg(CMET[0],P.per10k)}</section>
+    ${CMET.map((m,i)=>`<section class="pb"><h3>${i+1}. ${esc(CTIT[m.k]||m.l)} – kartogram i ranking</h3>${cMapLeg(m)}<div style="max-width:500px;margin:0 auto">${cMapSvg(m)}</div><h4>Ranking${m.low?' (mniej = lepiej)':''}</h4>${cRankSvg(m,P[m.k])}<p class="rn">${esc(CDESC[m.k])} ${esc(cName(f))}: ${cf(m,f[m.k])}, ${cRank(m,cmpFoc)}. miejsce; Polska: ${cf(m,P[m.k])}.</p></section>`).join('')}
     <section><h3>Gęstość zaludnienia a liczba punktów</h3>${cScatSvg()}<p class="rn">Linia przerywana: trend krajowy (regresja logarytmów, r = ${fmt(CMP.reg.r,2)}). Pionowa kreska: odległość wyróżnionego województwa od trendu.</p>${cResSvg()}</section>
     <section class="pb"><h3>Struktura dostępności</h3><div class="rlg">${['Całodobowa','Określone godziny','Na żądanie'].map((a,i)=>`<span><b style="background:${['#0b3d91','#f39200','#7a6fd0'][i]}"></b>${a}</span>`).join('')}</div>${cAccSvg()}</section>
     <section><h3>Rozkład w powiatach</h3>${cStripSvg()}<p class="rn">Kreska to powiat, gruba kreska to mediana. Po prawej: współczynnik Giniego ważony ludnością · odsetek mieszkańców w powiatach poniżej połowy średniej krajowej.</p></section>
