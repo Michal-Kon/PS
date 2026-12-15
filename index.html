@@ -61,7 +61,10 @@ tbody tr{cursor:pointer}
 #load{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--mute);z-index:500;pointer-events:none}
 .mapwrap{position:relative}
 .leaflet-tooltip{font:13px Inter,sans-serif}
-.leaflet-tooltip.tt{width:270px;white-space:normal;padding:10px 12px;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.leaflet-popup.tt .leaflet-popup-content-wrapper,.leaflet-popup.tt .leaflet-popup-tip{background:var(--bg);color:var(--ink)}
+.leaflet-popup.tt .leaflet-popup-content{margin:12px 14px;font:13px Inter,sans-serif}
+.leaflet-popup.tt a.leaflet-popup-close-button{font-size:20px;width:28px;height:28px;color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
 .tt .th{font:600 16px/1.2 "Source Serif 4",Georgia,serif}
 .tt .tm{font-size:12px;color:var(--mute);margin-top:3px}.tt .tm b{color:var(--ink)}
 .tt .tk{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 6px}
@@ -163,6 +166,7 @@ tbody tr{cursor:pointer}
 </div>
 <div class="mapwrap"><div id="map" aria-label="Mapa województwa śląskiego"></div><div id="load">Wczytywanie danych…</div></div>
 <div class="legend" id="legend"></div>
+<p class="hint">Kliknij gminę lub powiat, żeby zobaczyć podstawowe dane. Dwuklik przybliża mapę i pokazuje szczegóły po prawej. Przy dużym przybliżeniu klikać można tylko w punkty.</p>
 </section>
 
 <aside>
@@ -225,7 +229,7 @@ const fmt=(v,d=0)=>v==null||!isFinite(v)?'–':v.toLocaleString('pl-PL',{minimum
 const ACC=['Na żądanie','Całodobowa','Określone godziny'];
 const ACOL=['#7a6fd0','#0b3d91','#f39200'];
 const RAMP=['#e3ecf5','#b9d0e8','#86afd8','#5288c2','#2a62a6','#0b3d91'];
-let statsOn=false,charts={},home,plLayer,hovered=null,hlLayer=null,tt,G,P,W,PTS,META,HIST=[],units={},level='pow',metric='per10k',selected=null,map,geoLayer,ptsLayer,wojLayer,sortK='per10k',sortD=-1;
+let statsOn=false,charts={},home,plLayer,hlLayer=null,tt,G,P,W,PTS,META,HIST=[],units={},level='pow',metric='per10k',selected=null,map,geoLayer,ptsLayer,wojLayer,sortK='per10k',sortD=-1;
 
 const pd=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||'');return m?`${+m[3]}.${+m[2]}.${m[1]}`:(d||'–')};
 const get=f=>fetch('data/'+f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(f+': '+r.status);return r.json()});
@@ -267,7 +271,7 @@ function breaks(){
 let BR=[];
 function col(v){if(v==null)return '#ccc';let i=0;while(i<BR.length&&v>BR[i])i++;return RAMP[i]}
 function init(){
-  map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true});
+  map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true,doubleClickZoom:false});
   map.attributionControl.setPrefix('').addAttribution('Granice: PRG/GUGiK · Punkty: KG PSP');
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
   wojLayer=L.geoJSON(W,{style:{color:'#0b3d91',weight:2.5,fill:false},interactive:false}).addTo(map);
@@ -286,13 +290,26 @@ function init(){
     L.DomEvent.disableClickPropagation(a);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);home()});
     return d}});
   new Home().addTo(map);
-  // okienko z informacjami po najechaniu kursorem: jednostkę wyznaczamy z położenia kursora,
-  // więc działa także nad kropkami punktów
-  tt=L.tooltip({className:'tt',direction:'right',offset:[16,0],opacity:1});
-  map.on('mousemove',e=>{const ll=e.latlng;hover(list().find(u=>u.f&&contains(u,ll.lng,ll.lat))||null,ll)});
-  map.on('mouseout',()=>hover(null));
+  // kliknięcie w tło: okienko z informacjami o jednostce; dwuklik: przybliżenie do jednostki i karta po prawej.
+  // Od poziomu ulic (STREET) kliknięcia w tło nic nie robią – działają tylko punkty.
+  tt=L.popup({className:'tt',maxWidth:300,minWidth:250,autoPanPadding:[20,20]});
+  let clickTimer=null;
+  const unitAt=ll=>list().find(u=>u.f&&contains(u,ll.lng,ll.lat))||null;
+  map.on('click',e=>{
+    if(map.getZoom()>=STREET)return;
+    if(clickTimer){clearTimeout(clickTimer);clickTimer=null;return} // drugie kliknięcie dwukliku
+    const ll=e.latlng;clickTimer=setTimeout(()=>{clickTimer=null;openUnit(unitAt(ll),ll)},250);
+  });
+  map.on('dblclick',e=>{
+    if(clickTimer){clearTimeout(clickTimer);clickTimer=null}
+    if(map.getZoom()>=STREET)return;
+    const u=unitAt(e.latlng);if(!u)return;
+    map.closePopup();select(u);if(u.kod==='24')home();
+  });
+  map.on('popupclose',e=>{if(e.popup===tt)highlight(null)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')map.closePopup()});
   const rz=()=>{const z=map.getZoom();return z<9?1.8:z<11?3.5:z<14?5:7};
-  ptsLayer=L.layerGroup(PTS.map(p=>L.circleMarker([p[0],p[1]],{radius:rz(),weight:.4,color:'#fff',fillColor:ACOL[p[2]],fillOpacity:.9}).bindPopup(()=>popup(p))));
+  ptsLayer=L.layerGroup(PTS.map(p=>L.circleMarker([p[0],p[1]],{radius:rz(),weight:.4,color:'#fff',fillColor:ACOL[p[2]],fillOpacity:.9,bubblingMouseEvents:false}).bindPopup(()=>popup(p))));
   map.on('zoomend',()=>{const r=rz();ptsLayer.eachLayer(m=>m.setRadius(r));geoLayer.eachLayer(l=>l.setStyle&&l.setStyle({fillOpacity:fo()}))});
   draw();ptsLayer.addTo(map);wojLayer.bringToFront();
   select(units['24']);
@@ -308,9 +325,8 @@ function draw(){
   if(geoLayer)geoLayer.remove();
   const src=level==='gm'?G:level==='pow'?P:W;BR=level==='woj'?[]:breaks();
   geoLayer=L.geoJSON(src,{style:f=>{const u=units[f.properties.kod];return{color:level==='gm'?'#ffffff':'#ffffff',weight:level==='gm'?.8:1.4,fillColor:level==='woj'?'#b9d0e8':col(u[metric]),fillOpacity:fo()}},
-    onEachFeature:(f,l)=>{const u=units[f.properties.kod];
-      l.on('click',()=>select(u))}}).addTo(map);
-  hover(null);
+    }).addTo(map);
+  map.closePopup(tt);
   plLayer=null;geoLayer.bringToBack();if(level==='gm'){plLayer=L.geoJSON(P,{style:{color:'#0b3d91',weight:1.2,fill:false},interactive:false});geoLayer.addLayer(plLayer)}
   legend();
 }
@@ -343,12 +359,15 @@ const tot=v=>Array.isArray(v)?v[0]+v[1]+v[2]:v;
 function countAt(h,u){if(!h)return null;if(u.kod==='24')return h.total;let s=0;for(const k in h.gminy)if(k.startsWith(u.kod))s+=tot(h.gminy[k]);return s}
 function accAt(h,u){if(u.kod==='24')return h.acc;const a=[0,0,0];for(const k in h.gminy)if(k.startsWith(u.kod)&&Array.isArray(h.gminy[k]))h.gminy[k].forEach((v,i)=>a[i]+=v);return a}
 function chAt(h,u){if(u.kod==='24')return[h.added,h.removed,h.changed];const a=[0,0,0];for(const k in h.gch||{})if(k.startsWith(u.kod))h.gch[k].forEach((v,i)=>a[i]+=v);return a}
-function hover(u,ll){
-  if(u!==hovered){
-    hovered=u;if(hlLayer){hlLayer.remove();hlLayer=null}
-    if(u){hlLayer=L.geoJSON(u.f,{style:{color:'#f39200',weight:3.5,fill:false},interactive:false}).addTo(map);tt.setContent(tip(u))}
-  }
-  if(u&&ll){tt.setLatLng(ll);if(!map.hasLayer(tt))tt.addTo(map)}else if(!u&&tt&&map.hasLayer(tt))tt.remove();
+const STREET=13; // od tego przybliżenia kliknięcia w tło nie otwierają okienka jednostki
+function highlight(u){
+  if(hlLayer){hlLayer.remove();hlLayer=null}
+  if(u)hlLayer=L.geoJSON(u.f,{style:{color:'#f39200',weight:3.5,fill:false},interactive:false}).addTo(map);
+}
+function openUnit(u,ll){
+  if(!u){map.closePopup(tt);return}
+  tt.setLatLng(ll).setContent(tip(u)+'<div class="tm">Dwuklik: przybliż i pokaż szczegóły</div>');
+  map.openPopup(tt);highlight(u);
 }
 function tip(u){
   const par=u.kod.length===7?units[u.parent]:null;
