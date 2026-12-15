@@ -6,6 +6,8 @@ z podziałem na województwo, powiaty i gminy, ze statystykami
 
 Zakładka **Statystyki** pokazuje wykresy w czasie dla województwa, powiatu lub gminy: liczbę punktów i strukturę dostępności, zmiany między odczytami, punkty na 10 tys. mieszkańców oraz gminy z największym przyrostem i spadkiem.
 
+Zakładka **Raporty** tworzy raport do druku dla województwa, powiatu lub gminy: podsumowanie w kilku zdaniach, najważniejsze liczby, mapę obszaru, wykresy w czasie, strukturę dostępności na tle wyższych jednostek, odniesienia statystyczne (miejsca w rankingach, średnie i mediany, gminy tego samego typu) i tabelę danych. Okres: cała historia, ostatni miesiąc, ostatni kwartał lub wybrane odczyty od–do. Przyciski: „Drukuj / zapisz PDF” (układ A4) i „Eksport do Excela” (plik .xlsx). Bezpośredni link: `#raporty`.
+
 Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz niżej)
 
 ## Co jest w repozytorium
