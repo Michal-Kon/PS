@@ -124,8 +124,12 @@ tbody tr{cursor:pointer}
 #rep .rref td:first-child{color:#3a434d}.rsc{overflow-x:auto}
 .r2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}@media(max-width:700px){.r2{grid-template-columns:minmax(0,1fr)}}
 #rep td.up{color:#1a7f37;font-weight:600}#rep td.down{color:#b42318;font-weight:600}
+.sev{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;color:#fff;white-space:nowrap}.sev.s0{background:#c0392b}.sev.s1{background:#b06f00}.sev.s2{background:#6b7785}
+.etab td,.etab th{text-align:left!important}.etab td{vertical-align:top;font-size:12.5px}.etab td small{color:var(--m)}.etab td.uw{min-width:110px;border-left:1px dashed var(--l)}.etab a{color:#0b3d91}
+.rflt{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.rband{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px dashed #c0392b;border-radius:8px;padding:12px 16px}.rband span{font-size:13px;color:var(--m)}
 .rf{margin-top:28px;padding-top:10px;border-top:1px solid var(--l);font-size:11px;color:var(--m)}
-@media print{body.rep-on>header,body.rep-on .tabs,body.rep-on .rctl,body.rep-on .notes{display:none!important}body.rep-on{background:#fff}#view-rep{padding:0;max-width:none}#rep{box-shadow:none;padding:0;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rmap{max-height:105mm;width:auto;max-width:100%;display:block;margin:0 auto}.rh{flex-wrap:nowrap}#rep .pb{break-before:page}#rep section,.rkp{break-inside:avoid}@page{size:A4;margin:14mm}}
+@media print{body.rep-on>header,body.rep-on .tabs,body.rep-on .rctl,body.rep-on .notes,.noprint{display:none!important}body.rep-on{background:#fff}#view-rep{padding:0;max-width:none}#rep{box-shadow:none;padding:0;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rmap{max-height:105mm;width:auto;max-width:100%;display:block;margin:0 auto}.rh{flex-wrap:nowrap}#rep .pb{break-before:page}#rep section,.rkp{break-inside:avoid}@page{size:A4;margin:14mm}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -185,8 +189,9 @@ tbody tr{cursor:pointer}
 
 <section id="view-rep" role="tabpanel" aria-labelledby="tab-rep" hidden>
 <div class="rctl">
+<span class="seg" role="group" aria-label="Rodzaj raportu"><button id="rm-stat" aria-pressed="true">Raport statystyczny</button><button id="rm-err" aria-pressed="false">Błędy i braki</button></span>
 <label>Zakres: <select id="rUnit" aria-label="Jednostka raportu"></select></label>
-<span class="seg" role="group" aria-label="Okres raportu"><button id="rp-all" aria-pressed="true">Cała historia</button><button id="rp-m" aria-pressed="false">Ostatni miesiąc</button><button id="rp-q" aria-pressed="false">Ostatni kwartał</button><button id="rp-od" aria-pressed="false">Od–do</button></span>
+<span class="seg" id="rPer" role="group" aria-label="Okres raportu"><button id="rp-all" aria-pressed="true">Cała historia</button><button id="rp-m" aria-pressed="false">Ostatni miesiąc</button><button id="rp-q" aria-pressed="false">Ostatni kwartał</button><button id="rp-od" aria-pressed="false">Od–do</button></span>
 <span id="rOd" hidden><label>od <select id="rFrom" aria-label="Początek okresu"></select></label> <label>do <select id="rTo" aria-label="Koniec okresu"></select></label></span>
 <span class="sp"></span>
 <button class="btn" id="rPrint">Drukuj / zapisz PDF</button><button class="btn" id="rXls">Eksport do Excela</button>
@@ -383,11 +388,11 @@ function tabs(){
     for(const k in V){$(V[k][0]).hidden=k!==v;$(V[k][1]).setAttribute('aria-selected',k===v)}
     document.body.classList.toggle('rep-on',v==='rep');
     if(v==='stats')stats();
-    else if(v==='rep'){if(selected)RP.kod=selected.kod;rRender()}
+    else if(v==='rep'){if(selected)RP.kod=selected.kod;rShow()}
     else{map.invalidateSize();if(selected&&selected.kod!=='24')map.fitBounds(L.geoJSON(selected.f).getBounds(),{maxZoom:12,padding:[20,20]});else home()}
-    if(location.hash!==V[v][2])history.replaceState(null,'',V[v][2]||location.pathname)};
+    const hh=v==='rep'&&rMode==='err'?'#bledy':V[v][2];if(location.hash!==hh)history.replaceState(null,'',hh||location.pathname)};
   $('#tab-map').onclick=()=>show('map');$('#tab-stats').onclick=()=>show('stats');$('#tab-rep').onclick=()=>show('rep');
-  if(location.hash==='#statystyki')show('stats');else if(location.hash==='#raporty')show('rep');
+  if(location.hash==='#statystyki')show('stats');else if(location.hash==='#raporty')show('rep');else if(location.hash==='#bledy'){rMode='err';rModeUI();show('rep')}
 }
 // ---------- zakładka Raporty ----------
 const RP={kod:'24',per:'all',from:0,to:0};
@@ -414,15 +419,15 @@ const med=a=>{const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length?(
 // --- wykresy SVG (stała szerokość 640, skalowane przez CSS) ---
 function niceMax(m){if(m<=0)return 4;const s=m/4,e=10**Math.floor(Math.log10(s));for(const k of[1,2,2.5,5,10])if(k*e>=s&&k*e>=1)return Math.max(4*k*e,4);return 4}
 const tk=v=>fmt(v,Math.abs(v-Math.round(v))<1e-9?0:1);
-function svgArea(series,labs,tipF){
+function svgArea(series,labs,tipF,cols=ACOL){
   const n=labs.length,tt=labs.map((_,i)=>series.reduce((s,a)=>s+a[i],0)),ym=niceMax(Math.max(...tt)),W=640,H=220,L=50,R=12,T=10,B=26,pw=W-L-R,ph=H-T-B;
   const X=i=>L+(n>1?pw*i/(n-1):pw/2),Y=v=>T+ph-ph*v/ym;let g='';
   for(let t=0;t<5;t++){const v=ym*t/4,y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" class="gr"/><text x="${L-6}" y="${y+4}" class="ax" text-anchor="end">${tk(v)}</text>`}
   labs.forEach((l,i)=>g+=`<text x="${X(i)}" y="${H-8}" class="ax" text-anchor="middle">${l}</text>`);
   let base=Array(n).fill(0);
   series.forEach((s,k)=>{const top=base.map((b,i)=>b+s[i]);if(s.some(v=>v)){
-    if(n>1)g+=`<path d="M${top.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join('L')}L${base.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).reverse().join('L')}Z" fill="${ACOL[k]}" fill-opacity=".85" stroke="#fff" stroke-width="1.5"/>`;
-    else g+=`<rect x="${X(0)-20}" y="${Y(top[0])}" width="40" height="${Y(base[0])-Y(top[0])}" fill="${ACOL[k]}"/>`}
+    if(n>1)g+=`<path d="M${top.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join('L')}L${base.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).reverse().join('L')}Z" fill="${cols[k]}" fill-opacity=".85" stroke="#fff" stroke-width="1.5"/>`;
+    else g+=`<rect x="${X(0)-20}" y="${Y(top[0])}" width="40" height="${Y(base[0])-Y(top[0])}" fill="${cols[k]}"/>`}
     base=top});
   const hw=n>1?pw/(n-1):pw;labs.forEach((_,i)=>g+=`<rect x="${X(i)-hw/2}" y="${T}" width="${hw}" height="${ph}" class="hit"><title>${esc(tipF(i))}</title></rect>`);
   return `<svg viewBox="0 0 ${W} ${H}" class="rch" role="img" aria-label="Liczba punktów w czasie wg dostępności">${g}</svg>`;
@@ -452,7 +457,7 @@ const rings=f=>f.geometry.type==='Polygon'?[f.geometry.coordinates[0]]:f.geometr
 function proj(bb,W,pad){const k=Math.cos((bb[1]+bb[3])/2*Math.PI/180),sc=(W-2*pad)/((bb[2]-bb[0])*k),H=(bb[3]-bb[1])*sc+2*pad;return{H,f:(x,y)=>[(x-bb[0])*k*sc+pad,(bb[3]-y)*sc+pad]}}
 const pth=(pr,f)=>rings(f).map(r=>'M'+r.map(c=>pr.f(c[0],c[1]).map(v=>v.toFixed(1)).join(',')).join('L')+'Z').join('');
 function cen(f){const r=rings(f).sort((a,b)=>b.length-a.length)[0];let a=0,x=0,y=0;for(let i=0;i<r.length-1;i++){const[x1,y1]=r[i],[x2,y2]=r[i+1],c=x1*y2-x2*y1;a+=c;x+=(x1+x2)*c;y+=(y1+y2)*c}return[x/(3*a),y/(3*a)]}
-function rMap(u){
+function rMap(u,hi){
   const W=640,lv=rkind(u);let bb=u.bb.slice(),pad=lv==='woj'?10:24,base='',lbl='',pts,r;
   if(lv==='gm'){const dx=(bb[2]-bb[0])*.12,dy=(bb[3]-bb[1])*.12;bb=[bb[0]-dx,bb[1]-dy,bb[2]+dx,bb[3]+dy];pad=0}
   const pr=proj(bb,W,pad),inV=(x,y)=>x>=bb[0]&&x<=bb[2]&&y>=bb[1]&&y<=bb[3];
@@ -464,7 +469,8 @@ function rMap(u){
     lbl=nb.map(g=>{const c=cen(g.f);if(!inV(...c))return '';const[x,y]=pr.f(...c);return `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" class="lb mu">${esc(g.name)}</text>`}).join('');
     const[x,y]=pr.f(...cen(u.f));lbl+=`<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" class="lb big">${esc(u.name)}</text>`;
     pts=PTS.filter(p=>inV(p[1],p[0]));r=3.2}
-  const dots=pts.map(p=>{const[x,y]=pr.f(p[1],p[0]),out=lv==='gm'&&p[3]!==u.kod;return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${out?r-.8:r}" fill="${out?'#a3adb8':ACOL[p[2]]}"${out?' class="ou"':''}>${lv==='woj'?'':`<title>${esc(p[4])} · ${ACC[p[2]]}</title>`}</circle>`}).join('');
+  if(hi)pts=pts.slice().sort((a,b)=>hi.has(a[5])-hi.has(b[5]));
+  const dots=pts.map(p=>{const[x,y]=pr.f(p[1],p[0]),out=lv==='gm'&&p[3]!==u.kod,h=hi&&hi.has(p[5])&&!out,c=hi?(h?'#c0392b':'#b9c2cb'):out?'#a3adb8':ACOL[p[2]];return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${out?r-.8:h&&lv==='woj'?r+.6:r}" fill="${c}"${out?' class="ou"':''}>${lv==='woj'?'':`<title>${esc(p[4])}${hi?'':' · '+ACC[p[2]]}</title>`}</circle>`}).join('');
   return `<svg viewBox="0 0 ${W} ${pr.H.toFixed(0)}" class="rmap" role="img" aria-label="Mapa punktów: ${esc(u.name)}">${base}${dots}${lbl}</svg>`;
 }
 // --- dane raportu ---
@@ -563,8 +569,10 @@ function rRender(){
   <p class="rn">Ranking według liczby punktów na 10 tys. mieszkańców na ${pd(d1)} (1 = najwyższy wskaźnik). Przy równych wartościach podany jest przedział miejsc.</p></section>
   ${mov.length?`<section><h3>Gminy z największą zmianą liczby punktów</h3><div class="r2">${mt(mov[0],'up','Największy przyrost')}${mt(mov[1],'down','Największy spadek')}</div></section>`:''}
   <section><h3>Dane szczegółowe</h3><div class="rsc"><table id="rTab"><thead><tr>${['Odczyt','Punkty',...ACC,'Na 10 tys.','Nowe','Usunięte','Zmienione'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(typeof v==='number'?fmt(v):v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+  <section class="rband noprint"><div><b>Raport błędów i braków</b><br><span>Lista punktów do sprawdzenia w jednostce: ${esc(u.name)} (stan bieżący).</span></div><button class="btn" id="rToErr">Pokaż raport błędów</button></section>
   <footer class="rf">Źródła: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058), odczyty od ${pd(HIST[0].date)}; granice – PRG GUGiK; ludność – GUS, 1.01.2024${lv==='woj'?' (Polska: 37 636 508)':''}. Gmina punktu ustalana na podstawie współrzędnych.</footer>`;
   R.rows=rows;RP.last=R;
+  $('#rToErr').onclick=()=>{rMode='err';rModeUI();rShow();scrollTo(0,0)};
 }
 function rPeriodUI(){
   ['all','m','q','od'].forEach(p=>$('#rp-'+p).setAttribute('aria-pressed',RP.per===p));
@@ -574,29 +582,107 @@ function rInit(){
   const opts=$('#stUnit').innerHTML;$('#rUnit').innerHTML=opts;
   const dl=HIST.map((h,i)=>`<option value="${i}">${pd(h.date)}</option>`).join('');$('#rFrom').innerHTML=dl;$('#rTo').innerHTML=dl;
   RP.to=HIST.length-1;$('#rTo').value=RP.to;
-  $('#rUnit').onchange=e=>{RP.kod=e.target.value;rRender()};
+  $('#rUnit').onchange=e=>{RP.kod=e.target.value;rShow()};
+  ['stat','err'].forEach(m=>$('#rm-'+m).onclick=()=>{rMode=m;rModeUI();rShow()});
   ['all','m','q','od'].forEach(p=>$('#rp-'+p).onclick=()=>{RP.per=p;rPeriodUI();rRender()});
   $('#rFrom').onchange=e=>{RP.from=+e.target.value;rRender()};$('#rTo').onchange=e=>{RP.to=+e.target.value;rRender()};
   $('#rPrint').onclick=()=>window.print();
   $('#rXls').onclick=rExcel;
-  rPeriodUI();
+  rModeUI();
 }
-function rFile(){const u=RP.last.u;return 'raport-'+u.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'-')+'-'+RP.last.he.date}
+function rFile(u,d){return u.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'-')+'-'+d}
+function rModeUI(){['stat','err'].forEach(m=>$('#rm-'+m).setAttribute('aria-pressed',rMode===m));$('#rPer').hidden=rMode==='err';if(rMode==='err')$('#rOd').hidden=true;else rPeriodUI();
+  const h=rMode==='err'?'#bledy':'#raporty';if(!$('#view-rep').hidden&&location.hash!==h)history.replaceState(null,'',h)}
+function rShow(){if(rMode==='err'){$('#rep').innerHTML='<p class="rn">Wczytywanie raportu błędów…</p>';getErr().then(eRender).catch(e=>{$('#rep').innerHTML='<p>Nie udało się wczytać raportu błędów: '+esc(e.message)+'</p>'})}else rRender()}
+function withXlsx(fill,name,csvTab){
+  const b=$('#rXls');
+  const go=()=>{const wb=XLSX.utils.book_new(),used=new Set(),add=(rows,nm,w)=>{let n=nm||'Arkusz',i=2;while(used.has(n))n=nm.slice(0,28)+' '+i++;used.add(n);const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};fill(add);XLSX.writeFile(wb,name+'.xlsx')};
+  if(window.XLSX)return go();
+  b.disabled=true;b.textContent='Przygotowanie…';const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  s.onload=()=>{b.disabled=false;b.textContent='Eksport do Excela';go()};
+  s.onerror=()=>{b.disabled=false;b.textContent='Eksport do Excela';const t=$(csvTab),csv=[...t.rows].filter(r=>!r.hidden).map(r=>[...r.cells].map(c=>'"'+c.textContent.replace(/"/g,'""')+'"').join(';')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=name+'.csv';a.click()};
+  document.head.appendChild(s);
+}
 function rExcel(){
-  const R=RP.last,b=$('#rXls');if(!R)return;
-  const go=()=>{
-    const wb=XLSX.utils.book_new(),add=(rows,name,w)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name)};
+  if(rMode==='err'){if(RP.lastE)eExcel(fill=>withXlsx(fill,'bledy-'+rFile(RP.lastE.u,ERR.date),'#eTab'));return}
+  const R=RP.last;if(!R)return;
+  withXlsx(add=>{
     add([['Raport punktów schronienia'],[R.u.name],[`Okres: ${pd(R.d0)} – ${pd(R.d1)}`],[],...R.S.map(s=>[s]),[],['Wskaźnik','Wartość'],...R.refs],'Podsumowanie',[60,22]);
     add([['Odczyt','Punkty',...ACC,'Na 10 tys.','Nowe','Usunięte','Zmienione'],...R.H.map((h,i)=>[pd(h.date),R.ns[i],...R.acc[i],+(R.p10[i].toFixed(2)),...(i?R.chs[i-1]:['','',''])])],'Dane w czasie',[12,9,13,12,18,11,8,10,11]);
     if(R.lv!=='gm'){const gs=gIn(R.u).map(g=>{const a=accAt(R.he,g),n=a[0]+a[1]+a[2];return[g.name,g.kind,g.pop,n,...a,g.pop?+(n/g.pop*1e4).toFixed(2):0,n-nAtK(R.H[0],g.kod)]}).sort((x,y)=>x[0].localeCompare(y[0],'pl'));
       add([['Gmina','Rodzaj','Ludność','Punkty',...ACC,'Na 10 tys.',`Zmiana od ${pd(R.d0)}`],...gs],'Gminy',[24,22,10,8,12,11,17,10,16])}
-    XLSX.writeFile(wb,rFile()+'.xlsx');
-  };
-  if(window.XLSX)return go();
-  b.disabled=true;b.textContent='Przygotowanie…';const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-  s.onload=()=>{b.disabled=false;b.textContent='Eksport do Excela';go()};
-  s.onerror=()=>{b.disabled=false;b.textContent='Eksport do Excela';const t=$('#rTab'),csv=[...t.rows].map(r=>[...r.cells].map(c=>'"'+c.textContent.replace(/"/g,'""')+'"').join(';')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download=rFile()+'.csv';a.click()};
-  document.head.appendChild(s);
+  },'raport-'+rFile(R.u,R.he.date),'#rTab');
+}
+// ---------- raport błędów i braków ----------
+// rodzaj: [waga 0 błąd / 1 do weryfikacji / 2 brak, nazwa, co sprawdzić]
+const BT={poza:[0,'Współrzędne poza województwem','Sprawdzić i poprawić współrzędne punktu.'],
+  adres_brak:[0,'Brak adresu lub numeru','Uzupełnić pełny adres: ulica i numer budynku.'],
+  adres_niepelny:[0,'Adres w mieście bez ulicy','Uzupełnić nazwę ulicy.'],
+  gmina_csv:[0,'Niezgodna gmina','Sprawdzić współrzędne i pole „Gmina” w źródle.'],
+  wspolrzedne:[1,'Te same współrzędne','Czy to osobne obiekty? Jeśli tak, poprawić współrzędne.'],
+  adres_dup:[1,'Powtórzony adres','Czy to duplikat, czy kilka miejsc w jednym budynku?'],
+  przesuniecie:[1,'Przesunięcie ponad 500 m','Potwierdzić nowe położenie punktu.'],
+  usuniety:[2,'Punkt usunięty','Potwierdzić, że punkt przestał istnieć.'],
+  gmina_bez:[2,'Gmina bez punktów','Ustalić, czy w gminie są obiekty, które powinny być w zbiorze.']};
+const SEV=['Błędy','Do weryfikacji','Braki'],SCOL=['#c0392b','#d68a00','#6b7785'];
+let ERR=null,rMode='stat';
+const getErr=()=>ERR?Promise.resolve(ERR):get('bledy.json').then(d=>ERR=d);
+const inU=(u,g)=>u.kod==='24'||(g&&g.startsWith(u.kod));
+const gName=k=>units[k]?units[k].name:'–';
+function eData(){
+  const u=units[RP.kod],its=ERR.items.filter(x=>u.kod==='24'||inU(u,x.g)).map(x=>({...x,s:BT[x.t]?BT[x.t][0]:1}));
+  const H=ERR.hist.map(h=>{let c=[0,0,0];if(u.kod==='24'){for(const t in h.n)if(BT[t])c[BT[t][0]]+=h.n[t]}else for(const k in h.g||{})if(k.startsWith(u.kod))h.g[k].forEach((v,i)=>c[i]+=v);return c});
+  const last=ERR.hist.at(-1),fixed=u.kod==='24'?last.poprawione:Object.entries(last.poprawione_g||{}).reduce((s,[k,v])=>k.startsWith(u.kod)?s+v:s,0);
+  const nw=its.filter(x=>x.od===ERR.date&&x.t!=='przesuniecie'&&x.t!=='usuniety').length;
+  return{u,its,H,fixed:fixed??null,nw,cnt:[0,1,2].map(s=>its.filter(x=>x.s===s).length)};
+}
+function eRender(){
+  const E=eData(),{u,its,H,cnt}=E,lv=rkind(u),prev=ERR.hist.length>1?ERR.hist.at(-2).date:null;
+  const order=Object.keys(BT),byT=order.map(t=>[t,its.filter(x=>x.t===t).length]).filter(r=>r[1]);
+  const total=its.length,hi=new Set(its.filter(x=>x.id).map(x=>x.id));
+  const pl=(n,a,b,c)=>`${fmt(n)} ${n===1?a:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?b:c}`;
+  const S=[total?`${cap(u.name)}: ${pl(total,'problem','problemy','problemów')} w danych o punktach schronienia (błędy: ${fmt(cnt[0])}, do weryfikacji: ${fmt(cnt[1])}, braki: ${fmt(cnt[2])}).`:`${cap(u.name)}: nie wykryto problemów w danych o punktach schronienia.`];
+  if(prev)S.push(`Od poprzedniego odczytu (${pd(prev)}): nowe ${E.nw}${E.fixed!=null?`, poprawione ${E.fixed}`:''}.`);
+  if(byT.length){const top=byT.slice().sort((a,b)=>b[1]-a[1])[0];S.push(`Najczęstszy problem: ${BT[top[0]][1].toLowerCase()} (${fmt(top[1])}).`)}
+  if(!ERR.items.some(x=>x.t==='gmina_csv'||x.t==='poza'))S.push('Sprawdzenie zgodności gminy ze źródłem i punktów poza województwem zacznie działać od najbliższej cotygodniowej aktualizacji danych.');
+  const kp=[[SEV[0],cnt[0],'do poprawy w źródle'],[SEV[1],cnt[1],'mogą być poprawne'],[SEV[2],cnt[2],'gminy bez punktów, usunięte punkty'],
+    ['Nowe / poprawione',`+${E.nw} / −${E.fixed??'–'}`,prev?`od ${pd(prev)}`:'pierwszy odczyt']];
+  const gl=lv==='gm'?[]:Object.values(units).filter(g=>g.kod.length===7&&inU(u,g.kod)).map(g=>{const c=[0,1,2].map(s=>its.filter(x=>x.g===g.kod&&x.s===s).length);return{g,c,t:c[0]+c[1]+c[2]}}).filter(r=>r.t).sort((a,b)=>b.t-a.t);
+  const glShow=lv==='woj'?gl.slice(0,15):gl;
+  const labs=ERR.hist.map(h=>sd(h.date));
+  const tip=i=>`${pd(ERR.hist[i].date)}: `+SEV.map((s,k)=>`${s} ${H[i][k]}`).join(' · ');
+  const sevLeg='<div class="rlg">'+SEV.map((s,i)=>`<span><b style="background:${SCOL[i]}"></b>${s}</span>`).join('')+'</div>';
+  const rows=its.slice().sort((a,b)=>a.s-b.s||(gName(a.g)).localeCompare(gName(b.g),'pl')||a.t.localeCompare(b.t)||a.a.localeCompare(b.a,'pl'));
+  $('#rep').innerHTML=`<div class="rh"><div><div class="rk">Raport błędów i braków w danych</div><h2>${esc(cap(u.name))}</h2>
+  <div class="rm">${lv==='gm'?esc(u.kind)+' · '+esc(units[u.parent].name)+' · ':''}Stan danych: ${pd(ERR.date)} · wygenerowano ${new Date().toLocaleDateString('pl-PL')}</div></div>
+  <div class="ro">KW PSP Katowice · WCZK<br><span>do użytku wewnętrznego</span></div></div>
+  <section class="rsum"><h3>Podsumowanie</h3><p>${esc(S.join(' '))}</p></section>
+  <div class="rkp">${kp.map(([a,b,c],i)=>`<div${i<3?` style="border-top:3px solid ${SCOL[i]}"`:''}><span>${a}</span><b>${typeof b==='number'?fmt(b):b}</b><small>${esc(c)}</small></div>`).join('')}</div>
+  <section><h3>Problemy wg rodzaju</h3><table class="rref etab"><thead><tr><th>Rodzaj</th><th>Waga</th><th>Liczba</th><th>Co sprawdzić</th></tr></thead><tbody>${byT.map(([t,n])=>`<tr><td>${BT[t][1]}</td><td><span class="sev s${BT[t][0]}">${SEV[BT[t][0]]}</span></td><td>${fmt(n)}</td><td>${BT[t][2]}</td></tr>`).join('')||'<tr><td colspan="4">Nie wykryto problemów.</td></tr>'}</tbody></table></section>
+  ${hi.size?`<section><h3>Mapa punktów z problemami</h3><div class="rlg"><span><b style="background:#c0392b"></b>punkt z problemem</span><span><b style="background:#b9c2cb"></b>pozostałe punkty</span></div>${rMap(u,hi)}</section>`:''}
+  <section class="pb"><h3>Liczba problemów w kolejnych odczytach</h3>${sevLeg}${svgArea([0,1,2].map(k=>H.map(c=>c[k])),labs,tip,SCOL)}<p class="rn">Usunięte punkty i przesunięcia są pokazywane przez ${90} dni od zdarzenia.</p></section>
+  ${glShow.length>1?`<section><h3>${lv==='woj'?'15 gmin z największą liczbą problemów':'Problemy w gminach powiatu'}</h3><table class="rref"><thead><tr><th>Gmina</th>${SEV.map(s=>`<th>${s}</th>`).join('')}<th>Razem</th></tr></thead><tbody>${glShow.map(r=>`<tr><td>${esc(r.g.name)}</td>${r.c.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(r.t)}</b></td></tr>`).join('')}</tbody></table></section>`:''}
+  <section class="pb"><h3>Lista do sprawdzenia (${fmt(rows.length)})</h3>
+  <div class="rflt noprint">${SEV.map((s,i)=>`<label class="ck"><input type="checkbox" data-s="${i}" checked> ${s} (${fmt(cnt[i])})</label>`).join('')}</div>
+  <div class="rsc"><table id="eTab" class="etab"><thead><tr><th>Lp.</th><th>Identyfikator</th><th>Adres</th><th>Gmina</th><th>Problem</th><th>Co sprawdzić</th><th>Wykryto</th><th>Uwagi gminy</th></tr></thead><tbody>
+  ${rows.map((x,i)=>`<tr data-s="${x.s}"><td>${i+1}</td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td><span class="sev s${x.s}">${BT[x.t]?BT[x.t][1]:esc(x.t)}</span><br><small>${esc(x.d)}</small></td><td>${BT[x.t]?BT[x.t][2]:''}</td><td>${pd(x.od)}</td><td class="uw"></td></tr>`).join('')}</tbody></table></div></section>
+  <footer class="rf">Źródło: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058). Problemy wykrywane automatycznie przy cotygodniowej aktualizacji; „Wykryto” to data pierwszego wykrycia. Kolumna „Uwagi gminy” do uzupełnienia.</footer>`;
+  const flt=()=>{const on=[...document.querySelectorAll('.rflt input')].filter(c=>c.checked).map(c=>c.dataset.s);let n=0;document.querySelectorAll('#eTab tbody tr').forEach(tr=>{const v=on.includes(tr.dataset.s);tr.hidden=!v;if(v)tr.cells[0].textContent=++n})};
+  document.querySelectorAll('.rflt input').forEach(c=>c.onchange=flt);
+  E.rows=rows;RP.lastE=E;
+}
+function eExcel(go){
+  const E=RP.lastE,on=[...document.querySelectorAll('.rflt input')].filter(c=>c.checked).map(c=>+c.dataset.s);
+  const rows=E.rows.filter(x=>on.includes(x.s));
+  const head=['Lp.','Identyfikator','Adres','Gmina','Powiat','Waga','Problem','Opis','Co sprawdzić','Wykryto','Szer. geogr.','Dług. geogr.','Uwagi gminy'];
+  const line=(x,i)=>[i+1,x.id||'',x.a||'',gName(x.g),x.g?gName(x.g.slice(0,4)):'',SEV[x.s],BT[x.t]?BT[x.t][1]:x.t,x.d,BT[x.t]?BT[x.t][2]:'',pd(x.od),x.ll?x.ll[0]:'',x.ll?x.ll[1]:'',''];
+  const W=[5,19,38,18,20,14,26,46,44,11,10,10,30];
+  go(add=>{
+    add([['Raport błędów i braków w danych'],[E.u.name],[`Stan danych: ${pd(ERR.date)}`],[],['Waga','Liczba'],...SEV.map((s,i)=>[s,E.cnt[i]]),[],['Rodzaj','Liczba','Co sprawdzić'],...Object.keys(BT).map(t=>[BT[t][1],E.its.filter(x=>x.t===t).length,BT[t][2]]).filter(r=>r[1])],'Podsumowanie',[34,10,60]);
+    add([head,...rows.map(line)],'Do sprawdzenia',W);
+    if(rkind(E.u)==='pow'){const gs=[...new Set(rows.map(x=>x.g).filter(Boolean))].sort((a,b)=>gName(a).localeCompare(gName(b),'pl'));
+      gs.forEach(g=>add([head,...rows.filter(x=>x.g===g).map(line)],gName(g).replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31),W))}
+  },'bledy-');
 }
 function stats(){
   if(typeof Chart==='undefined'||!HIST.length){$('#stNote').textContent='Brak danych historycznych lub nie udało się wczytać biblioteki wykresów.';return}

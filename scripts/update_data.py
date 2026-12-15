@@ -8,7 +8,8 @@ Co robi:
      i granic z data/gminy.json,
   4. zapisuje data/points.json i data/stats.json,
   5. porównuje z poprzednim stanem i dopisuje tydzień do data/history.json
-     oraz listę zmian do data/changes/<data>.json.
+     oraz listę zmian do data/changes/<data>.json,
+  6. zapisuje raport błędów i braków w danych do data/bledy.json.
 
 Tylko biblioteka standardowa Pythona (3.9+), bez dodatkowych pakietów.
 
@@ -115,6 +116,139 @@ class Gminy:
         return best
 
 
+# ---------- raport błędów i braków ----------
+# Każdy problem to słownik: t – rodzaj, id – identyfikator punktu (albo None dla
+# problemów całej gminy), g – TERYT gminy, a – adres, ll – [szer., dług.],
+# d – opis po polsku, ev – data zdarzenia (tylko dla zdarzeń: przesunięcie, usunięcie).
+MOVE_MIN_M = 500        # przesunięcie punktu, od którego zgłaszamy problem
+EVENT_DAYS = 90         # jak długo pokazujemy zdarzenia (przesunięcia, usunięcia)
+EVENT_TYPES = {"przesuniecie", "usuniety"}
+# 0 – błąd, 1 – do weryfikacji, 2 – brak
+SEVERITY = {"poza": 0, "adres_brak": 0, "adres_niepelny": 0, "gmina_csv": 0,
+            "wspolrzedne": 1, "adres_dup": 1, "przesuniecie": 1, "usuniety": 2, "gmina_bez": 2}
+
+
+def norm_name(s):
+    s = (s or "").strip().lower()
+    for pre in ("gmina miejsko-wiejska ", "gmina miejska ", "gmina wiejska ", "gmina ", "gm. ", "miasto ", "m. ", "m.st. "):
+        if s.startswith(pre):
+            s = s[len(pre):]
+    return s.replace("–", "-").strip()
+
+
+def meters(a, b):
+    r = math.radians
+    h = math.sin(r(b[0] - a[0]) / 2) ** 2 + math.cos(r(a[0])) * math.cos(r(b[0])) * math.sin(r(b[1] - a[1]) / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(h))
+
+
+def detect_issues(pts, date, gnames, outside_list=(), csv_gmina=None, gkinds=None):
+    import re
+    out = []
+    item = lambda t, p, d, **kw: dict(t=t, id=p[5], g=p[3], a=p[4], ll=[p[0], p[1]], d=d, **kw)
+    for p in outside_list:
+        out.append(dict(t="poza", id=p[5], g=p[3], a=p[4], ll=[p[0], p[1]] if p[0] is not None else None,
+                        d="współrzędne poza województwem śląskim" if p[0] is not None else "brak lub błędne współrzędne"))
+    for p in pts:
+        a = p[4].strip()
+        if not re.search(r"\d", a):
+            out.append(item("adres_brak", p, "brak adresu" if not a else "adres bez numeru budynku"))
+        elif re.match(r"^\d", a) and (gkinds or {}).get(p[3]) != "gmina wiejska" \
+                and norm_name(a.rsplit(",", 1)[-1]) == norm_name(gnames.get(p[3])):
+            # sam numer bez ulicy jest poprawny we wsiach; zgłaszamy tylko w miastach
+            out.append(item("adres_niepelny", p, "adres w mieście bez nazwy ulicy"))
+    if csv_gmina:
+        for p in pts:
+            c = csv_gmina.get(p[5])
+            if c is None:
+                continue
+            out.append(item("gmina_csv", p, "w źródle gmina „Nieznana”" if norm_name(c) in ("", "nieznana")
+                            else f"w źródle gmina „{c}”, a współrzędne wskazują gminę {gnames.get(p[3], p[3])}"))
+    groups = {}
+    for p in pts:
+        groups.setdefault((p[0], p[1]), []).append(p)
+    for g in groups.values():
+        if len(g) > 1:
+            for p in g:
+                oth = [q[4] for q in g if q is not p]
+                out.append(item("wspolrzedne", p, f"{len(g)} punkty w tym samym miejscu; pozostałe: " + "; ".join(oth[:3]) + (f" i {len(oth) - 3} więcej" if len(oth) > 3 else "")))
+    groups = {}
+    for p in pts:
+        if re.search(r"\d", p[4]):
+            groups.setdefault(p[4].strip().lower(), []).append(p)
+    for g in groups.values():
+        if len(g) > 1:
+            for p in g:
+                out.append(item("adres_dup", p, f"ten sam adres ma {len(g)} punkty"))
+    have = {p[3] for p in pts}
+    for k, n in sorted(gnames.items()):
+        if k not in have:
+            out.append(dict(t="gmina_bez", id=None, g=k, a="", ll=None, d="brak punktów schronienia w gminie"))
+    # zdarzenia z ostatnich EVENT_DAYS dni (z plików data/changes)
+    d0 = (dt.date.fromisoformat(date) - dt.timedelta(days=EVENT_DAYS)).isoformat()
+    cdir = os.path.join(DATA, "changes")
+    files = sorted(f for f in os.listdir(cdir) if f.endswith(".json")) if os.path.isdir(cdir) else []
+    cur = {p[5] for p in pts}
+    for f in files:
+        fd = f[:-5]
+        if not (d0 < fd <= date):
+            continue
+        with open(os.path.join(cdir, f), encoding="utf-8") as fh:
+            ch = json.load(fh)
+        for c in ch["changed"]:
+            if "położenie" in c["zmiana"]:
+                m = meters(c["przed"], c["po"])
+                if m >= MOVE_MIN_M:
+                    p = c["po"]
+                    out.append(item("przesuniecie", p, f"punkt przesunięty o {m / 1000:.1f} km".replace(".", ",") +
+                                    (f" (wcześniej gmina {gnames.get(c['przed'][3], c['przed'][3])})" if c["przed"][3] != p[3] else ""), ev=fd))
+        for p in ch["removed"]:
+            if p[5] not in cur:
+                out.append(item("usuniety", p, "punkt usunięty ze zbioru", ev=fd))
+    out.sort(key=lambda x: (x["g"] or "", x["t"], x["a"]))
+    return out
+
+
+def issue_key(x):
+    return f"{x['t']}|{x['id'] or x['g']}"
+
+
+def save_issues(items, date):
+    """Zapisuje data/bledy.json: bieżące problemy z datą pierwszego wykrycia
+    oraz historię liczby problemów (także nowe i poprawione od poprzedniego odczytu)."""
+    old = load("bledy.json", {"items": [], "hist": []})
+    hist = [h for h in old.get("hist", []) if h["date"] < date]
+    # problemy poprzedniego odczytu (bez zdarzeń): klucz -> TERYT gminy
+    if old.get("date") == date:          # ponowne uruchomienie tego samego dnia
+        prev = old.get("prev")
+    elif old.get("date"):
+        prev = {issue_key(x): x["g"] for x in old.get("items", []) if x["t"] not in EVENT_TYPES}
+    else:
+        prev = None
+    first = {issue_key(x): x.get("od") for x in old.get("items", [])}
+    for x in items:
+        x["od"] = first.get(issue_key(x)) or x.get("ev") or date
+    n, g = {}, {}
+    for x in items:
+        n[x["t"]] = n.get(x["t"], 0) + 1
+        if x["g"]:
+            # liczba problemów w gminie: [błędy, do weryfikacji, braki]
+            g.setdefault(x["g"], [0, 0, 0])[SEVERITY[x["t"]]] += 1
+    h = {"date": date, "n": n, "g": g}
+    if prev is not None:
+        keys = {issue_key(x) for x in items if x["t"] not in EVENT_TYPES}
+        fixed = set(prev) - keys
+        h["nowe"], h["poprawione"] = len(keys - set(prev)), len(fixed)
+        pg = {}
+        for k in fixed:
+            if prev[k]:
+                pg[prev[k]] = pg.get(prev[k], 0) + 1
+        h["poprawione_g"] = pg
+    hist.append(h)
+    save("bledy.json", {"date": date, "prev": prev, "items": items, "hist": hist})
+    return n
+
+
 # ---------- dane ----------
 
 def read_csv(src):
@@ -148,6 +282,13 @@ def main():
     gminy_fc = load("gminy.json")
     powiaty_fc = load("powiaty.json")
     gminy = Gminy(gminy_fc)
+    gnames = {f["properties"]["kod"]: f["properties"]["nazwa"] for f in gminy_fc["features"]}
+    gkinds = {f["properties"]["kod"]: f["properties"]["rodzaj"] for f in gminy_fc["features"]}
+    # gmina po nazwie (tylko nazwy jednoznaczne) – dla punktów poza województwem
+    cnt = {}
+    for k, n in gnames.items():
+        cnt.setdefault(norm_name(n), []).append(k)
+    by_name = {n: ks[0] for n, ks in cnt.items() if len(ks) == 1}
     prev = load("points.json", {"points": []})
     prev_by_id = {p[5]: p for p in prev["points"] if p[5]}
     hints = {}
@@ -156,7 +297,7 @@ def main():
             hints = {(p[5], p[0], p[1]): p[3] for p in json.load(fh)["points"]}
 
     rows = read_csv(args.csv)
-    pts, outside, unknown_access = [], [], 0
+    pts, outside, outside_pts, csv_gm, unknown_access = [], [], [], {}, 0
     raw = [r for r in rows if r["Wojewodztwo"].strip() == WOJ]
     for r in raw:
         try:
@@ -164,6 +305,7 @@ def main():
             lo = float(r["Dlugosc geograficzna"].replace(",", "."))
         except ValueError:
             outside.append(r["Identyfikator publiczny"])
+            outside_pts.append([None, None, ACCESS.get(r["Dostepnosc"].strip(), 0), by_name.get(norm_name(r.get("Gmina"))), r["Adres"].strip(), r["Identyfikator publiczny"].strip()])
             continue
         acc = ACCESS.get(r["Dostepnosc"].strip())
         if acc is None:
@@ -180,8 +322,12 @@ def main():
             kod = gminy.locate(la, lo)
         if kod is None:
             outside.append(pid)
+            outside_pts.append([round(la, 5), round(lo, 5), acc, by_name.get(norm_name(r.get("Gmina"))), r["Adres"].strip(), pid])
             continue
         pts.append([round(la, 5), round(lo, 5), acc, kod, r["Adres"].strip(), pid])
+        gcsv = (r.get("Gmina") or "").strip()
+        if "Gmina" in r and norm_name(gcsv) != norm_name(gnames.get(kod)):
+            csv_gm[pid] = gcsv
     pts.sort(key=lambda p: p[5])
 
     if prev["points"] and len(pts) < MIN_RATIO * len(prev["points"]) and not args.force:
@@ -264,6 +410,8 @@ def main():
             "added": added, "removed": removed, "changed": changed,
         })
 
+    nb = save_issues(detect_issues(pts, date, gnames, outside_pts, csv_gm, gkinds), date)
+    print("Raport błędów: " + ", ".join(f"{k} {v}" for k, v in sorted(nb.items())))
     print(f"Stan na {date}: {len(pts)} punktów w woj. {WOJ} (cała Polska: {total_pl}).")
     print(f"Pominięte (poza granicami / błędne współrzędne): {len(outside)}"
           + (f" {outside}" if outside else ""))
