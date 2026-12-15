@@ -12,6 +12,8 @@ W tej samej zakładce jest **raport błędów i braków** (przełącznik „Bł�
 
 **Oznaczanie jako prawidłowe.** Pozycje „do weryfikacji” i „gmina bez punktów”, które okazały się poprawne (np. kilka klatek pod jednym adresem), zaznacza się w raporcie błędów, wpisuje uwagę i klika „Oznacz jako prawidłowe”. Otwiera się gotowe zgłoszenie (issue) na GitHubie; po kliknięciu „Create” automat (`.github/workflows/weryfikacja.yml`, `scripts/weryfikacja.py`) dopisuje wpis do `data/zweryfikowane.json`, przelicza raport, zamyka zgłoszenie i publikuje stronę. Działa tylko dla zgłoszeń właściciela repozytorium. Wpis przestaje obowiązywać, gdy pod adresem lub w miejscu pojawi się nowy punkt albo któryś punkt zmieni adres lub położenie. Cofnięcie: przycisk „Cofnij” w sekcji „Zweryfikowane jako prawidłowe”.
 
+Zakładka **Porównanie** (link `#porownanie`) zestawia województwo śląskie (albo inne wybrane województwo) z pozostałymi 15 na danych dla całej Polski: kartogram i ranking dla 7 wskaźników (punkty na 10 tys. mieszkańców, na 100 km², wynik względem trendu gęstości zaludnienia, udział punktów całodobowych, zmiana w okresie, odsetek gmin bez punktów, mediana powiatów), wykres rozrzutu „gęstość zaludnienia a punkty na mieszkańca” z linią trendu, strukturę dostępności, rozkład w powiatach (współczynnik Giniego ważony ludnością i odsetek mieszkańców w powiatach poniżej połowy średniej krajowej), typy gmin (miejskie, miejsko-wiejskie, wiejskie), dynamikę od pierwszego odczytu, miejsca w rankingach i komentarz słowny. Ten sam materiał jako raport do druku, Worda i Excela jest w zakładce Raporty pod przełącznikiem „Porównanie województw”.
+
 Każdy raport można też zapisać jako plik Word (przycisk „Eksport do Worda”), żeby przed wydrukiem coś usunąć albo dopisać komentarz.
 
 Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz niżej)
@@ -28,6 +30,15 @@ Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz ni�
 | `data/changes/RRRR-MM-DD.json` | szczegółowa lista zmian z danego tygodnia (które punkty doszły, zniknęły, zmieniły adres, położenie lub dostępność) |
 | `data/bledy.json` | raport błędów i braków: bieżące problemy z datą pierwszego wykrycia i historia ich liczby (tworzony przez skrypt aktualizacji) |
 | `data/zweryfikowane.json` | pozycje raportu błędów oznaczone jako prawidłowe (numer, rodzaj, punkty, data, uwaga, numer zgłoszenia) |
+| `data/pl/stan.json` | cała Polska, bieżący odczyt: punkty w województwach i powiatach wg dostępności, w gminach (liczba) |
+| `data/pl/historia.json` | cała Polska, jeden wpis na odczyt: województwa wg dostępności i powiaty (od 7.09.2026, odtworzone z archiwalnych plików) |
+| `data/pl/historia_gminy.json` | archiwum: liczba punktów w każdej gminie Polski w każdym odczycie |
+| `data/pl/ludnosc.json` | ludność gmin i powiatów całej Polski z Banku Danych Lokalnych GUS (aktualizowana raz w roku) |
+| `data/pl/teryt.json` | rejestr TERYT GUS (województwa, powiaty, gminy z rodzajem) i powierzchnia województw |
+| `data/pl/granice_woj.json` | uproszczone granice województw do kartogramu |
+| `scripts/polska.py` | zestawienie dla całej Polski (wywoływane przez `update_data.py`) |
+| `scripts/ludnosc_gus.py` | pobranie ludności gmin z API BDL GUS |
+| `.github/workflows/ludnosc.yml` | automat „Ludność gmin z GUS”: 1 lipca i na żądanie |
 | `scripts/update_data.py` | skrypt aktualizacji (tylko standardowy Python, bez dodatkowych pakietów) |
 | `scripts/rebuild_history.sh` | odtworzenie całej historii od zera z archiwalnych plików CSV |
 | `.github/workflows/update-data.yml` | automatyczna aktualizacja w każdy wtorek |
@@ -80,3 +91,10 @@ python3 -m http.server 8000               # potem otwórz http://localhost:8000
 ```
 
 Strony nie da się otworzyć bezpośrednio z dysku (`file://`), bo przeglądarka blokuje wtedy wczytywanie plików JSON.
+
+## Porównanie województw – skąd są dane
+
+- Punkty dla całej Polski pochodzą z tego samego cotygodniowego pliku CSV. Poza woj. śląskim gmina punktu jest ustalana na podstawie pól „Powiat” i „Gmina” z pliku (rekordy „Nieznana” w miastach na prawach powiatu trafiają do miasta); w śląskim – ze współrzędnych, jak na mapie. Liczba punktów w województwie jest liczona według pola „Województwo”.
+- Ludność: GUS, Bank Danych Lokalnych, zmienna 72305 (ludność ogółem, stan na 31 grudnia). Automat „Ludność gmin z GUS” pobiera ją 1 lipca każdego roku; można go też uruchomić ręcznie (Actions → „Ludność gmin z GUS” → Run workflow).
+- Typ gminy (miejska, wiejska, miejsko-wiejska) – rejestr TERYT GUS w `data/pl/teryt.json` (stan na 1.01.2026). Po zmianach w podziale administracyjnym (zwykle 1 stycznia) plik warto odświeżyć; gminy, które zmieniły tylko rodzaj, są dopasowywane automatycznie.
+- Trend gęstości: regresja logarytmu liczby punktów na 10 tys. mieszkańców względem logarytmu gęstości zaludnienia (16 województw). „Ponad trend” to różnica między wynikiem a wartością z trendu w procentach.
