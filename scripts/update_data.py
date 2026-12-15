@@ -28,6 +28,9 @@ import os
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import polska  # noqa: E402  zestawienie dla całej Polski (zakładka „Porównanie”)
+
 CSV_URL = "https://gdziesieukryc.pl/PS_XML/punkty_schronienia.csv"
 WOJ = "śląskie"
 ACCESS = {"Na żądanie": 0, "Całodobowa": 1, "Określone godziny": 2}
@@ -450,6 +453,10 @@ def main():
         "raw": len(raw), "outside": len(outside), "points": pts,
     })
     save("stats.json", {"date": date, "units": units})
+    try:
+        polska.aktualizuj(rows, date, units)
+    except Exception as e:  # nie blokuj aktualizacji woj. śląskiego
+        print(f"UWAGA: nie udało się przeliczyć danych dla całej Polski: {e}")
 
     hist = load("history.json", [])
     hist = [h for h in hist if h["date"] != date]
