@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zasięg 5 minut pieszo – pilotaż – punkty schronienia woj. śląskie</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#121212;--mute:#5a6470;--line:#d9e1e7;--panel:#eef3f6;--blue:#0b3d91;--org:#f39200}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;background:#fff}
+header{background:var(--blue);color:#fff;padding:14px 20px}
+header .in{max-width:1500px;margin:0 auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sign{width:40px;height:40px;background:var(--org);flex:none}
+h1{font:600 clamp(22px,3vw,30px)/1.1 "Source Serif 4",Georgia,serif;margin:0}
+header p{margin:2px 0 0;font-size:13.5px;opacity:.85}
+header a{color:#fff;margin-left:auto;font-size:14px}
+.tag{display:inline-block;background:var(--org);color:#121212;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:600;vertical-align:middle;margin-left:6px}
+main{max-width:1500px;margin:0 auto;padding:14px 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#map{height:min(78vh,820px);min-height:440px;border:1px solid var(--line);border-radius:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:500 14px Inter,sans-serif;border:0;background:#fff;color:var(--ink);padding:0 13px;min-height:38px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.seg button:disabled{color:#a7b0ba;cursor:default}
+select{font:14px Inter,sans-serif;min-height:38px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+aside h2{font:600 15px Inter,sans-serif;margin:16px 0 6px}
+aside h2:first-child{margin-top:0}
+.sp{display:flex;flex-direction:column;gap:6px}
+.sp label{display:flex;gap:9px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px}
+.sp label:has(input:checked){border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.sp input{margin:0}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.sp .r{margin-left:auto;color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right}
+.ck{display:flex;gap:8px;align-items:center;font-size:14px;padding:3px 0;cursor:pointer}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;border:1.5px solid #fff;box-shadow:0 0 0 1px #0003}
+.box{background:var(--panel);border-radius:8px;padding:11px 13px;font-size:14px}
+.box table{border-collapse:collapse;width:100%}
+.box td{padding:3px 0;vertical-align:top}.box td+td{text-align:right;font-variant-numeric:tabular-nums;padding-left:8px;white-space:nowrap}
+.big{font:600 26px/1.1 "Source Serif 4",Georgia,serif}
+.mute{color:var(--mute);font-size:12.5px}
+.note{font-size:12.5px;color:var(--mute);margin-top:14px;line-height:1.5}
+.ozo{margin:6px 0 0;padding:0;list-style:none;font-size:13px;max-height:160px;overflow:auto}
+.ozo li{display:flex;gap:7px;align-items:center;padding:2px 0}
+.leaflet-container{font:13px Inter,sans-serif}
+.leaflet-cov-pane{opacity:.42}
+</style>
+</head>
+<body>
+<header><div class="in"><div class="sign" aria-hidden="true"></div><div>
+<h1>Zasięg 5 minut pieszo <span class="tag">PILOTAŻ</span></h1>
+<p>Do punktów schronienia, po drogach, chodnikach i ścieżkach. Gminy: Gliwice, Knurów, Cieszyn, Bobrowniki.</p></div>
+<a href="../">← Mapa punktów schronienia</a></div></header>
+<main>
+<section>
+<div class="bar">
+  <div class="seg" id="lvl" role="group" aria-label="Widok">
+    <button data-l="woj">Województwo</button><button data-l="pow">Powiat</button><button data-l="gm">Gmina</button><button data-l="pt" disabled>Punkt</button>
+  </div>
+  <select id="selPow" aria-label="Powiat"></select>
+  <select id="selGm" aria-label="Gmina"></select>
+</div>
+<div id="map"></div>
+</section>
+<aside>
+<h2>Kto idzie</h2>
+<div class="sp" id="speeds"></div>
+<h2>Dostępność punktów</h2>
+<div id="acc"></div>
+<h2 id="stH">Podsumowanie</h2>
+<div class="box" id="stats"></div>
+<div class="note" id="note"></div>
+</aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const SP=[{k:'sprawni',n:'Osoby sprawne',c:'#0b7285'},{k:'dzieci',n:'Dzieci',c:'#2b8a3e'},{k:'seniorzy',n:'Seniorzy',c:'#c2255c'}];
+const ACC=[{i:1,n:'Całodobowe',c:'#0b3d91'},{i:2,n:'Określone godziny',c:'#f39200'},{i:0,n:'Na żądanie',c:'#7a6fd0'}];
+const accCol=i=>ACC.find(a=>a.i==i).c, accName=i=>ACC.find(a=>a.i==i).n;
+const fmt=(x,d=0)=>x.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const S={lvl:'woj',pow:null,gm:null,sp:'sprawni',acc:new Set([0,1,2]),obj:null};
+let META,PTS,GM,PW,WOJ;const COV={},OBJ={};
+const map=L.map('map',{preferCanvas:false});
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Overture Maps · BDOT10k GUGiK'}).addTo(map);
+map.createPane('cov').classList.add('leaflet-cov-pane');map.getPane('cov').style.zIndex=410;
+map.createPane('det');map.getPane('det').style.zIndex=420;
+const lyBnd=L.layerGroup().addTo(map),lyCov=L.layerGroup().addTo(map),lyDet=L.layerGroup().addTo(map),lyPts=L.layerGroup().addTo(map);
+const j=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
+Promise.all([j('data/meta.json'),j('../data/points.json'),j('../data/gminy.json'),j('../data/powiaty.json'),j('../data/woj.json')]).then(async([m,p,g,pw,w])=>{
+  META=m;GM=g;PW=pw;WOJ=w;
+  const kody=Object.keys(META.gminy);
+  PTS=p.points.filter(x=>kody.includes(x[3]));
+  await Promise.all(kody.map(k=>j(`data/pokrycie_${k}.json`).then(d=>COV[k]=d)));
+  const pows=[...new Set(kody.map(k=>k.slice(0,4)))].sort();
+  selPow.innerHTML=pows.map(k=>`<option value="${k}">${powName(k)}</option>`).join('');
+  S.pow=pows[0];fillGm();
+  speeds.innerHTML=SP.map(s=>{const v=META.predkosci[s.k];return `<label><input type="radio" name="sp" value="${s.k}" ${s.k==S.sp?'checked':''}><span class="sw" style="background:${s.c}"></span>${s.n}<span class="r">${fmt(v,1)} m/s · ${fmt(v*3.6,1)} km/h<br>${fmt(Math.round(v*META.czas_s))} m w 5 min</span></label>`}).join('');
+  speeds.onchange=e=>{S.sp=e.target.value;draw()};
+  acc.innerHTML=ACC.map(a=>`<label class="ck"><input type="checkbox" value="${a.i}" checked><span class="dot" style="background:${a.c}"></span>${a.n}</label>`).join('');
+  acc.onchange=e=>{const i=+e.target.value;e.target.checked?S.acc.add(i):S.acc.delete(i);draw()};
+  note.innerHTML=`Liczony jest sam marsz przez ${META.czas_s/60} minut, bez czasu reakcji. Start od ściany budynku z punktem, najbliższej drogi, chodnika lub ścieżki; punkt poza obrysem przypisany do budynku w promieniu 20 m, a gdy go brak, start od punktu. Dalej tylko po sieci: drogi, chodniki, ścieżki parkowe i osiedlowe (bez autostrad, dróg ekspresowych i dróg z zakazem wejścia), schody ×${fmt(META.schody,1)}. Zasięg to pas ${META.pas_m} m z każdej strony osi, przycięty do obrysów budynków; może wychodzić poza gminę, powiat i województwo. „Budynek mieszkalny w zasięgu” to budynek mieszkalny z BDOT10k w gminie, którego obrys styka się z pasem.<br><br>Źródła: sieć – ${META.zrodla.siec}; budynki – ${META.zrodla.budynki}. Punkty: rejestr z ${META.date}.`;
+  lvl.onclick=e=>{const l=e.target.dataset.l;if(!l||e.target.disabled)return;if(l!='pt'){S.obj=null}S.lvl=l;draw(true)};
+  selPow.onchange=()=>{S.pow=selPow.value;fillGm();S.obj=null;S.lvl='pow';draw(true)};
+  selGm.onchange=()=>{S.gm=selGm.value;S.obj=null;S.lvl='gm';draw(true)};
+  draw(true);
+}).catch(e=>{stats.textContent='Nie udało się wczytać danych: '+e.message});
+function powName(k){const f=PW.features.find(f=>f.properties.kod==k);const n=f.properties.nazwa;return f.properties.grodzki?n+' (miasto na prawach powiatu)':n}
+function fillGm(){const ks=Object.keys(META.gminy).filter(k=>k.startsWith(S.pow));selGm.innerHTML=ks.map(k=>`<option value="${k}">${META.gminy[k].nazwa}</option>`).join('');S.gm=ks[0]}
+function scopeKody(){const ks=Object.keys(META.gminy);if(S.lvl=='woj')return ks;if(S.lvl=='pow')return ks.filter(k=>k.startsWith(S.pow));return[S.gm]}
+const mask=()=>[...S.acc].reduce((m,a)=>m|1<<a,0);
+function bndGeo(){if(S.lvl=='woj')return WOJ;if(S.lvl=='pow')return PW.features.find(f=>f.properties.kod==S.pow);return GM.features.find(f=>f.properties.kod==S.gm)}
+function draw(fit){
+  [...lvl.children].forEach(b=>{b.setAttribute('aria-pressed',b.dataset.l==S.lvl);if(b.dataset.l=='pt')b.disabled=!S.obj});
+  selPow.hidden=S.lvl=='woj';selGm.hidden=!(S.lvl=='gm'||S.lvl=='pt');
+  const col=SP.find(s=>s.k==S.sp).c;
+  lyBnd.clearLayers();lyCov.clearLayers();lyDet.clearLayers();lyPts.clearLayers();
+  const b=L.geoJSON(bndGeo(),{style:{color:'#121212',weight:1.6,dashArray:'5 4',fill:false},interactive:false}).addTo(lyBnd);
+  if(S.lvl!='woj')L.geoJSON(WOJ,{style:{color:'#121212',weight:1,opacity:.5,fill:false},interactive:false}).addTo(lyBnd);
+  const ks=scopeKody();
+  if(S.lvl!='pt'){
+    // pokrycie: wszystkie przeliczone gminy (zasięgi przekraczają granice), w panelu domyślnym kryciu bez nakładania się
+    Object.keys(COV).forEach(k=>COV[k].features.filter(f=>f.properties.g==S.sp&&S.acc.has(f.properties.a)).forEach(f=>
+      L.geoJSON(f,{pane:'cov',style:{stroke:false,fillColor:col,fillOpacity:1},interactive:false}).addTo(lyCov)));
+  }else if(S.obj){
+    const o=S.obj;
+    [...SP].reverse().forEach(s=>L.geoJSON(o.z[s.k],{pane:'det',interactive:false,style:{color:s.c,weight:s.k==S.sp?1.2:.8,opacity:s.k==S.sp?1:.6,fillColor:s.c,fillOpacity:s.k==S.sp?.5:.12}}).addTo(lyDet));
+    if(o.bud)L.geoJSON(o.bud,{pane:'det',interactive:false,style:{color:'#121212',weight:2,fillColor:'#fff',fillOpacity:.6}}).addTo(lyDet);
+  }
+  PTS.filter(p=>S.acc.has(p[2])).forEach(p=>{const sel=S.obj&&S.obj.pts.some(q=>q[4]==p[5]);
+    L.circleMarker([p[0],p[1]],{radius:sel?7:5,color:sel?'#121212':'#fff',weight:sel?2:1.5,fillColor:accCol(p[2]),fillOpacity:1,pane:'markerPane'})
+      .bindTooltip(`${p[4]}<br><span style="color:#5a6470">${accName(p[2])}</span>`).on('click',()=>openPoint(p)).addTo(lyPts)});
+  if(fit){if(S.lvl=='pt'&&S.obj)map.fitBounds(L.geoJSON(S.obj.z.sprawni).getBounds(),{padding:[30,30],animate:false});else map.fitBounds(b.getBounds(),{padding:[10,10],animate:false})}
+  panel(ks);
+}
+async function openPoint(p){
+  const k=p[3];if(!OBJ[k])OBJ[k]=await j(`data/obiekty_${k}.json`);
+  const o=OBJ[k].find(o=>o.pts.some(q=>q[4]==p[5]));
+  S.gm=k;S.pow=k.slice(0,4);selPow.value=S.pow;fillGm();selGm.value=k;
+  if(!o){S.obj=null;S.lvl='gm';draw(true);stats.innerHTML=`<b>${p[4]}</b><div class="mute">Ten punkt doszedł po przeliczeniu zasięgów (${META.date}) i nie ma jeszcze zasięgu.</div>`;return}
+  S.obj=o;S.lvl='pt';draw(true);
+}
+function panel(ks){
+  const sp=SP.find(s=>s.k==S.sp),m=mask();
+  if(S.lvl=='pt'&&S.obj){
+    const o=S.obj;stH.textContent='Wybrany punkt';
+    stats.innerHTML=`<b>${o.pts[0][3]}</b>
+    <ul class="ozo">${o.pts.map(q=>`<li><span class="dot" style="background:${accCol(q[2])}"></span>${q[4]} · ${accName(q[2])}</li>`).join('')}</ul>
+    <table style="margin-top:8px">
+    <tr><td>Start</td><td>${o.start=='budynek'?'ściana budynku':'sam punkt (brak budynku w 20 m)'}</td></tr>
+    <tr><td>Do najbliższej drogi lub ścieżki</td><td>${fmt(o.wyj,1)} m</td></tr>
+    ${SP.map(s=>`<tr><td style="color:${s.c}">${s.n}: długość tras w zasięgu</td><td>${fmt(o.km[s.k],2)} km</td></tr>`).join('')}</table>
+    <div class="mute" style="margin-top:6px">${o.pts.length>1?`W tym budynku jest ${o.pts.length} punktów, mają jeden wspólny zasięg. `:''}Mocniejszy kolor: wybrana grupa; jaśniejsze: pozostałe.</div>`;return}
+  let tot=0,hit=0,pts=0;
+  ks.forEach(k=>{const g=META.gminy[k];tot+=g.mieszkalne;g.w_zasiegu[S.sp].forEach((c,i)=>{if(i&m)hit+=c});pts+=PTS.filter(p=>p[3]==k&&S.acc.has(p[2])).length});
+  const name=S.lvl=='woj'?'Województwo śląskie':S.lvl=='pow'?powName(S.pow):'Gmina '+META.gminy[S.gm].nazwa;
+  stH.textContent=name;
+  stats.innerHTML=`<div class="mute">Budynki mieszkalne przy trasach 5-minutowych · ${sp.n.toLowerCase()}</div>
+  <div class="big" style="margin:4px 0 2px">${tot?fmt(100*hit/tot,1):'0'}%</div>
+  <table><tr><td>Budynki mieszkalne w zasięgu</td><td>${fmt(hit)}</td></tr><tr><td>Budynki mieszkalne ogółem</td><td>${fmt(tot)}</td></tr>
+  <tr><td>Punkty (wg filtra dostępności)</td><td>${fmt(pts)}</td></tr></table>
+  ${S.lvl!='gm'?`<div class="mute" style="margin-top:6px">Pilotaż: liczone tylko gminy ${ks.map(k=>META.gminy[k].nazwa).join(', ')}.</div>`:''}
+  <div class="mute" style="margin-top:6px">Kliknij punkt na mapie, żeby zobaczyć jego zasięg dla trzech grup.</div>`;
+}
+</script>
+</body>
+</html>

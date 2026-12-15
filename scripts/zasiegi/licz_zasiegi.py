@@ -1,0 +1,214 @@
+"""Pilotaż: 5-minutowe zasięgi dojścia pieszego do punktów schronienia.
+
+Sieć dróg i ścieżek: Overture Maps (dane OpenStreetMap), budynki: BDOT10k (GUGiK),
+poza województwem budynki z Overture Maps. Wynik: zasiegi/data/*.json.
+
+Użycie: python3 scripts/zasiegi/licz_zasiegi.py 2405011 2466011 ...
+Pliki pośrednie trafiają do katalogu $ZASIEGI_CACHE (domyślnie /tmp/zasiegi_cache).
+"""
+import glob, heapq, json, os, sys, time, zipfile, urllib.request
+from collections import defaultdict
+import numpy as np, shapely, shapefile
+import pyarrow.dataset as ds, pyarrow.fs as pfs, pyarrow.compute as pc, pyarrow.parquet as pq
+from pyproj import Transformer
+from shapely.geometry import LineString, Point, shape, mapping
+from shapely.ops import substring, unary_union, nearest_points
+from shapely.strtree import STRtree
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CACHE = os.environ.get('ZASIEGI_CACHE', '/tmp/zasiegi_cache')
+OUT = os.path.join(ROOT, 'zasiegi', 'data')
+OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0'
+BDOT_URL = 'https://opendata.geoportal.gov.pl/bdot10k/schemat2021/SHP/24/{}_SHP.zip'
+
+SPEEDS = {'sprawni': 1.4, 'dzieci': 1.1, 'seniorzy': 0.9}  # m/s
+T = 300            # s, sam marsz
+HALF = 12          # m, pas po każdej stronie osi drogi
+STEP_F = 1.6       # mnożnik czasu na schodach
+SNAP_BLD = 20      # m, przypisanie punktu do najbliższego budynku
+MARGIN = 1000      # m, zapas danych wokół gminy
+EXCL = {'motorway', 'trunk'}  # autostrady i drogi ekspresowe (w OSM trunk)
+
+fw = Transformer.from_crs(4326, 2180, always_xy=True)
+bw = Transformer.from_crs(2180, 4326, always_xy=True)
+def to_m(g): return shapely.transform(g, lambda xy: np.column_stack(fw.transform(xy[:, 0], xy[:, 1])))
+def to_deg(g): return shapely.transform(g, lambda xy: np.column_stack(bw.transform(xy[:, 0], xy[:, 1])))
+def rnd(g): return shapely.set_precision(g, 0.00001)  # ~1 m
+
+def foot_denied(acc):
+    if acc is None: return False
+    den = allowed = False
+    for r in acc:
+        w = r['when']; mode = list(w['mode']) if w and w['mode'] is not None else None
+        if r['access_type'] == 'denied' and not (w and w['heading']) and (mode is None or 'foot' in mode): den = True
+        if r['access_type'] in ('allowed', 'designated') and mode and 'foot' in mode: allowed = True
+    return den and not allowed
+
+def overture(kind, bbox, name):
+    path = f'{CACHE}/{kind}_{name}.parquet'
+    if not os.path.exists(path):
+        x0, y0, x1, y1 = bbox
+        sub = {'seg': 'theme=transportation/type=segment', 'bld': 'theme=buildings/type=building'}[kind]
+        d = ds.dataset(f'{OVERTURE}/{sub}', filesystem=pfs.S3FileSystem(anonymous=True, region='us-west-2'), format='parquet')
+        f = (pc.field('bbox', 'xmin') < x1) & (pc.field('bbox', 'xmax') > x0) & (pc.field('bbox', 'ymin') < y1) & (pc.field('bbox', 'ymax') > y0)
+        if kind == 'seg': f = f & (pc.field('subtype') == 'road')
+        cols = ['id', 'geometry'] + (['class', 'connectors', 'access_restrictions'] if kind == 'seg' else [])
+        pq.write_table(d.to_table(columns=cols, filter=f), path)
+    return pq.read_table(path).to_pylist()
+
+def bdot(powiat):
+    shp = glob.glob(f'{CACHE}/bdot/*{powiat}__OT_BUBD_A.shp')
+    if not shp:
+        z = f'{CACHE}/bdot/{powiat}.zip'
+        urllib.request.urlretrieve(BDOT_URL.format(powiat), z)
+        with zipfile.ZipFile(z) as zf:
+            for n in zf.namelist():
+                if 'OT_BUBD_A' in n: open(f'{CACHE}/bdot/{os.path.basename(n)}', 'wb').write(zf.read(n))
+        os.remove(z)
+        shp = glob.glob(f'{CACHE}/bdot/*{powiat}__OT_BUBD_A.shp')
+    r = shapefile.Reader(shp[0], encoding='utf-8')
+    out = []
+    for sr in r.iterShapeRecords(fields=['KAT_ISTNIE', 'FOBUD']):
+        if sr.record[0] == 'zniszczony': continue
+        g = shape(sr.shape.__geo_interface__)
+        out.append((g if g.is_valid else g.buffer(0), sr.record[1] == 'budynki mieszkalne'))
+    return out
+
+def build_graph(segs):
+    edges = []  # [u, v, koszt_m, geometria_m]
+    for s in segs:
+        if s['class'] in EXCL or foot_denied(s['access_restrictions']): continue
+        g = to_m(shapely.from_wkb(s['geometry']))
+        cons = sorted(s['connectors'] or [], key=lambda c: c['at'])
+        for a, b in zip(cons, cons[1:]):
+            if b['at'] <= a['at']: continue
+            part = substring(g, a['at'], b['at'], normalized=True)
+            if part.length > 0:
+                edges.append((a['connector_id'], b['connector_id'], part.length * (STEP_F if s['class'] == 'steps' else 1), part))
+    adj = defaultdict(list)
+    for i, (u, v, c, _) in enumerate(edges):
+        adj[u].append((v, c, i)); adj[v].append((u, c, i))
+    return edges, adj, STRtree([e[3] for e in edges])
+
+def reach(edges, adj, etree, start_geom):
+    """Linie sieci osiągalne w T s dla każdej prędkości; start od ściany budynku lub od punktu."""
+    ei = int(etree.nearest(start_geom)); u, v, c, g = edges[ei]
+    W, S = nearest_points(start_geom, g)
+    d0 = W.distance(S); at = g.project(S); f = at / g.length
+    k0 = g.length / c
+    bmax = max(SPEEDS.values()) * T
+    dist = {}; heap = [(d0 + c * f, u), (d0 + c * (1 - f), v)]
+    while heap:
+        d, n = heapq.heappop(heap)
+        if n in dist or d > bmax: continue
+        dist[n] = d
+        for m, w, _ in adj[n]:
+            if m not in dist and d + w <= bmax: heapq.heappush(heap, (d + w, m))
+    res = {}
+    for name, sp in SPEEDS.items():
+        B = sp * T
+        exit_line = LineString([W, S]) if d0 > 0 else None
+        lines = [exit_line if d0 <= B else substring(exit_line, 0, B)] if exit_line else []
+        if d0 < B:
+            r = (B - d0) * k0
+            lines.append(substring(g, max(0, at - r), min(g.length, at + r)))
+        seen = {ei}
+        for n, dn in dist.items():
+            if dn >= B: continue
+            for _, cc, i in adj[n]:
+                if i in seen: continue
+                seen.add(i); a, b, cost, gg = edges[i]; L = gg.length; k = L / cost
+                ra = max(0, B - dist.get(a, 1e18)) * k; rb = max(0, B - dist.get(b, 1e18)) * k
+                if ra + rb >= L: lines.append(gg)
+                else:
+                    if ra > 0: lines.append(substring(gg, 0, ra))
+                    if rb > 0: lines.append(substring(gg, L - rb, L))
+        # odcinek startowy: także dojście z jego końców
+        for node, frm in ((u, 0), (v, 1)):
+            if node in dist and dist[node] < B:
+                r = (B - dist[node]) * k0
+                lines.append(substring(g, 0, min(g.length, r)) if frm == 0 else substring(g, max(0, g.length - r), g.length))
+        res[name] = unary_union([l for l in lines if not l.is_empty])
+    return res, d0
+
+def main(gminy_kody):
+    os.makedirs(f'{CACHE}/bdot', exist_ok=True); os.makedirs(OUT, exist_ok=True)
+    G = {f['properties']['kod']: f for f in json.load(open(f'{ROOT}/data/gminy.json'))['features']}
+    PW = {f['properties']['kod']: f for f in json.load(open(f'{ROOT}/data/powiaty.json'))['features']}
+    WOJ = to_m(shape(json.load(open(f'{ROOT}/data/woj.json'))['features'][0]['geometry']))
+    pdata = json.load(open(f'{ROOT}/data/points.json'))
+    meta_path = f'{OUT}/meta.json'
+    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {'gminy': {}}
+    meta.update({'date': pdata['date'], 'predkosci': SPEEDS, 'czas_s': T, 'pas_m': HALF, 'schody': STEP_F,
+                 'zrodla': {'siec': 'Overture Maps 2026-11-18 (OpenStreetMap)', 'budynki': 'BDOT10k GUGiK; poza woj. Overture Maps'}})
+    for kod in gminy_kody:
+        t0 = time.time()
+        gm = to_m(shape(G[kod]['geometry'])); area = gm.buffer(MARGIN)
+        bbox = to_deg(area).bounds
+        # budynki
+        powiaty = [k for k, f in PW.items() if to_m(shape(f['geometry'])).intersects(area)]
+        blds = [(g, m) for p in powiaty for g, m in bdot(p) if g.intersects(area)]
+        btree0 = STRtree([g for g, _ in blds])
+        foreign = 0
+        if not WOJ.buffer(-50).contains(area):
+            for b in overture('bld', bbox, kod):
+                g = to_m(shapely.from_wkb(b['geometry']))
+                if not g.is_valid: g = g.buffer(0)
+                if g.intersects(area) and not WOJ.contains(g.centroid) and not len(btree0.query(g, predicate='intersects')):
+                    blds.append((g, False)); foreign += 1
+        geoms = [g for g, _ in blds]; btree = STRtree(geoms)
+        edges, adj, etree = build_graph(overture('seg', bbox, kod))
+        # punkty -> obiekty (budynek albo sam punkt)
+        objs = {}
+        for la, lo, av, k, adr, pid in pdata['points']:
+            if k != kod: continue
+            P = Point(fw.transform(lo, la))
+            inside = btree.query(P, predicate='within')
+            bi = int(inside[0]) if len(inside) else None
+            if bi is None:
+                j = int(btree.nearest(P))
+                if geoms[j].distance(P) <= SNAP_BLD: bi = j
+            key = f'b{bi}' if bi is not None else pid
+            o = objs.setdefault(key, {'bi': bi, 'P': P, 'pts': []})
+            o['pts'].append([la, lo, av, adr, pid])
+        feats = []; layers = defaultdict(list); touched = {s: defaultdict(int) for s in SPEEDS}
+        res_flags = {s: defaultdict(int) for s in SPEEDS}
+        for key, o in objs.items():
+            start = geoms[o['bi']] if o['bi'] is not None else o['P']
+            nets, d0 = reach(edges, adj, etree, start)
+            mask = 0
+            for p in o['pts']: mask |= 1 << p[2]
+            zones = {}
+            for s, net in nets.items():
+                z = net.buffer(HALF, quad_segs=4)
+                obst = [geoms[i] for i in btree.query(z, predicate='intersects') if i != o['bi']]
+                if obst: z = z.difference(unary_union(obst))
+                z = z.simplify(1.0)
+                zones[s] = z
+                for i in btree.query(z.buffer(0.5), predicate='intersects'):
+                    if blds[i][1] and i != o['bi']: res_flags[s][int(i)] |= mask
+                for a in range(3):
+                    if mask >> a & 1: layers[(s, a)].append(z)
+            feats.append({'id': key, 'pts': o['pts'], 'wyj': round(d0, 1),
+                          'start': 'budynek' if o['bi'] is not None else 'punkt',
+                          'bud': mapping(rnd(to_deg(geoms[o['bi']]))) if o['bi'] is not None else None,
+                          'z': {s: mapping(rnd(to_deg(z))) for s, z in zones.items()},
+                          'km': {s: round(nets[s].length / 1000, 2) for s in nets}})
+        # statystyka budynków mieszkalnych w gminie: liczniki wg maski dostępności (bity 0/1/2)
+        in_gm = [i for i in btree.query(gm, predicate='intersects') if blds[i][1] and gm.contains(geoms[i].representative_point())]
+        stats = {}
+        for s in SPEEDS:
+            cnt = [0] * 8
+            for i in in_gm: cnt[res_flags[s].get(int(i), 0)] += 1
+            stats[s] = cnt
+        cov = [{'type': 'Feature', 'properties': {'g': s, 'a': a},
+                'geometry': mapping(rnd(to_deg(unary_union(zs).simplify(1.5))))} for (s, a), zs in layers.items()]
+        json.dump({'type': 'FeatureCollection', 'features': cov}, open(f'{OUT}/pokrycie_{kod}.json', 'w'), separators=(',', ':'))
+        json.dump(feats, open(f'{OUT}/obiekty_{kod}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+        meta['gminy'][kod] = {'nazwa': G[kod]['properties']['nazwa'], 'powiat': kod[:4], 'punkty': sum(len(o['pts']) for o in objs.values()),
+                              'obiekty': len(objs), 'mieszkalne': len(in_gm), 'w_zasiegu': stats, 'budynki_zagr': foreign}
+        print(kod, G[kod]['properties']['nazwa'], 'obiekty', len(objs), 'krawędzie', len(edges), 'budynki', len(blds), f'{time.time()-t0:.0f}s')
+    json.dump(meta, open(meta_path, 'w'), ensure_ascii=False, separators=(',', ':'))
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
