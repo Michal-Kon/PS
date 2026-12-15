@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{const t=localStorage.getItem('ps-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>Punkty schronienia – woj. śląskie</title>
 <meta name="description" content="Interaktywna mapa punktów schronienia w województwie śląskim z podziałem na powiaty i gminy, statystykami na 10 tys. mieszkańców, historią zmian tydzień do tygodnia i raportami do druku.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -20,6 +21,11 @@ header .in{max-width:1400px;margin:0 auto;display:flex;gap:16px;align-items:cent
 .sign{width:44px;height:44px;background:var(--org);display:grid;place-items:center;flex:none}
 h1{font:600 clamp(24px,3.4vw,36px)/1.08 "Source Serif 4",Georgia,serif;margin:0}
 header p{margin:2px 0 0;font-size:14px;opacity:.85}
+.theme{margin-left:auto;display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:8px;overflow:hidden}
+.theme button{display:grid;place-items:center;width:44px;height:40px;border:0;background:transparent;color:#fff;cursor:pointer;opacity:.75}
+.theme button+button{border-left:1px solid rgba(255,255,255,.25)}
+.theme button:hover{opacity:1;background:rgba(255,255,255,.1)}
+.theme button[aria-pressed=true]{opacity:1;background:rgba(255,255,255,.22)}
 main{max-width:1400px;margin:0 auto;padding:16px 20px 32px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:20px}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -98,7 +104,12 @@ tbody tr{cursor:pointer}
 .spark{display:block;width:100%;height:56px;margin:6px 0 4px}
 .hrow{display:grid;grid-template-columns:6.5em 1fr;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
 .hrow span:last-child{color:var(--mute)}
-.leaflet-tile-pane{filter:light-dark(none,brightness(.65) invert(1) contrast(.9) hue-rotate(180deg) saturate(.4))}
+:root[data-theme=dark] .leaflet-tile-pane{filter:brightness(.65) invert(1) contrast(.9) hue-rotate(180deg) saturate(.4)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-tile-pane{filter:brightness(.65) invert(1) contrast(.9) hue-rotate(180deg) saturate(.4)}}
+.leaflet-bar a,.leaflet-bar a:hover{background:var(--bg);color:var(--ink);border-bottom-color:var(--line)}.leaflet-bar a.leaflet-disabled{background:var(--panel);color:var(--mute)}
+.leaflet-container .leaflet-control-attribution{background:light-dark(rgba(255,255,255,.8),rgba(15,23,32,.8));color:var(--mute)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}.leaflet-container a.leaflet-popup-close-button{color:var(--mute)}
+.leaflet-popup-content a{color:var(--blue)}
 #view-rep{max-width:1400px;margin:0 auto;padding:16px 20px 32px}
 .rctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px}
 .rctl label{font-size:14px;display:flex;gap:8px;align-items:center}
@@ -146,6 +157,11 @@ tbody tr{cursor:pointer}
 <div class="sign" aria-hidden="true"><svg width="30" height="27" viewBox="0 0 30 27"><path d="M15 1 29 26H1Z" fill="#1f4fc4"/></svg></div>
 <div><h1>Punkty schronienia w województwie śląskim</h1>
 <p id="sub">KW PSP / WCZK · dane KG PSP z dane.gov.pl</p></div>
+<div class="theme" role="group" aria-label="Wygląd strony">
+<button type="button" data-t="light" title="Tryb jasny" aria-label="Tryb jasny"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+<button type="button" data-t="dark" title="Tryb ciemny" aria-label="Tryb ciemny"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg></button>
+<button type="button" data-t="system" title="Jak w systemie" aria-label="Tryb jak w systemie"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/></svg></button>
+</div>
 </div></header>
 
 <nav class="tabs" role="tablist" aria-label="Widok">
@@ -228,7 +244,12 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(v,d=0)=>v==null||!isFinite(v)?'–':v.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ACC=['Na żądanie','Całodobowa','Określone godziny'];
-const ACOL=['#7a6fd0','#0b3d91','#f39200'];
+// kolory dostępności: w trybie ciemnym jaśniejsze, żeby były widoczne na ciemnym tle.
+// Raporty (biała kartka do druku) zawsze używają wersji jasnej (RCOL).
+const RCOL=['#7a6fd0','#0b3d91','#f39200'],DCOL=['#9d93ee','#4d8df5','#f39200'];
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const OUT=()=>isDark()?'#8fb0ff':'#0b3d91'; // obrys województwa i powiatów
+const ACOL=(isDark()?DCOL:RCOL).slice();
 const RAMP=['#e3ecf5','#b9d0e8','#86afd8','#5288c2','#2a62a6','#0b3d91'];
 let statsOn=false,charts={},home,plLayer,hlLayer=null,tt,G,P,W,PTS,META,HIST=[],units={},level='pow',metric='per10k',selected=null,map,geoLayer,ptsLayer,wojLayer,sortK='per10k',sortD=-1;
 
@@ -275,7 +296,7 @@ function init(){
   map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true,doubleClickZoom:false});
   map.attributionControl.setPrefix('').addAttribution('Granice: PRG/GUGiK · Punkty: KG PSP');
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
-  wojLayer=L.geoJSON(W,{style:{color:'#0b3d91',weight:2.5,fill:false},interactive:false}).addTo(map);
+  wojLayer=L.geoJSON(W,{style:()=>({color:OUT(),weight:2.5,fill:false}),interactive:false}).addTo(map);
   // mapa nie oddala się poza województwo i nie da się jej przesunąć daleko poza nie
   const wb=wojLayer.getBounds();
   const limit=()=>{map.setMinZoom(0);const z=map.getBoundsZoom(wb,false,L.point(20,20));map.setMinZoom(z);return z};
@@ -311,7 +332,7 @@ function init(){
   map.on('popupclose',e=>{if(e.popup===tt)highlight(null)});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')map.closePopup()});
   const rz=()=>{const z=map.getZoom();return z<9?1.8:z<11?3.5:z<14?5:7};
-  ptsLayer=L.layerGroup(PTS.map(p=>L.circleMarker([p[0],p[1]],{radius:rz(),weight:.4,color:'#fff',fillColor:ACOL[p[2]],fillOpacity:.9,bubblingMouseEvents:false}).bindPopup(()=>popup(p))));
+  ptsLayer=L.layerGroup(PTS.map(p=>L.circleMarker([p[0],p[1]],{radius:rz(),weight:.4,color:'#fff',fillColor:ACOL[p[2]],fillOpacity:.9,bubblingMouseEvents:false,acc:p[2]}).bindPopup(()=>popup(p))));
   map.on('zoomend',()=>{const r=rz();ptsLayer.eachLayer(m=>m.setRadius(r));geoLayer.eachLayer(l=>l.setStyle&&l.setStyle({fillOpacity:fo()}))});
   draw();ptsLayer.addTo(map);wojLayer.bringToFront();
   select(units['24']);
@@ -329,7 +350,7 @@ function draw(){
   geoLayer=L.geoJSON(src,{style:f=>{const u=units[f.properties.kod];return{color:level==='gm'?'#ffffff':'#ffffff',weight:level==='gm'?.8:1.4,fillColor:level==='woj'?'#b9d0e8':col(u[metric]),fillOpacity:fo()}},
     }).addTo(map);
   map.closePopup(tt);
-  plLayer=null;geoLayer.bringToBack();if(level==='gm'){plLayer=L.geoJSON(P,{style:{color:'#0b3d91',weight:1.2,fill:false},interactive:false});geoLayer.addLayer(plLayer)}
+  plLayer=null;geoLayer.bringToBack();if(level==='gm'){plLayer=L.geoJSON(P,{style:()=>({color:OUT(),weight:1.2,fill:false}),interactive:false});geoLayer.addLayer(plLayer)}
   legend();
 }
 function legend(){
@@ -338,7 +359,7 @@ function legend(){
   const ramp=level==='woj'?'':`<span class="ramp">${RAMP.map((c,i)=>`<i style="background:${c}" title="${i?'> '+fmt(BR[i-1],d):'≤ '+fmt(BR[0],d)}"></i>`).join('')}</span> <span>${lab}: ${fmt(BR[0],d)} … ${fmt(BR[BR.length-1],d)} (kwantyle)</span>`;
   $('#legend').innerHTML=ramp+ACC.map((a,i)=>`<span><span class="dot" style="background:${ACOL[i]}"></span>${a}</span>`).join('');
 }
-function select(u){
+function select(u,noZoom){
   selected=u;if(statsOn)stats();
   const par=u.kod.length===7?units[u.parent]:null, woj=units['24'];
   const bars=ACC.map((a,i)=>({a,v:u.acc[i],c:ACOL[i]}));
@@ -354,9 +375,25 @@ function select(u){
   <div class="cmp">Ludność ${fmt(u.pop)} · powierzchnia ${fmt(u.km2)} km²<br>${cmp} ${rank}</div>
   ${u.kod!=='24'?'<div class="cmp"><a href="#" id="back">← całe województwo</a></div>':''}`;
   const b=$('#back');if(b)b.onclick=e=>{e.preventDefault();select(woj);home()};
-  if(u.f&&u.kod!=='24')map.fitBounds(L.geoJSON(u.f).getBounds(),{maxZoom:12,padding:[20,20]});
+  if(u.f&&u.kod!=='24'&&!noZoom)map.fitBounds(L.geoJSON(u.f).getBounds(),{maxZoom:12,padding:[20,20]});
   table();
 }
+// ---------- przełącznik trybu: jasny / ciemny / systemowy ----------
+function themeUI(){const t=document.documentElement.dataset.theme||'system';document.querySelectorAll('.theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))}
+function applyTheme(){
+  ACOL.splice(0,3,...(isDark()?DCOL:RCOL));themeUI();
+  if(!map)return;
+  ptsLayer.eachLayer(m=>m.setStyle({fillColor:ACOL[m.options.acc]}));
+  wojLayer.setStyle({color:OUT()});map.closePopup();draw();wojLayer.bringToFront();
+  if(selected)select(selected,true);
+}
+document.querySelectorAll('.theme button').forEach(b=>b.onclick=()=>{
+  const t=b.dataset.t;if(t==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;
+  try{localStorage.setItem('ps-theme',t)}catch(e){}
+  applyTheme();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(!document.documentElement.dataset.theme)applyTheme()});
+themeUI();
 const tot=v=>Array.isArray(v)?v[0]+v[1]+v[2]:v;
 function countAt(h,u){if(!h)return null;if(u.kod==='24')return h.total;let s=0;for(const k in h.gminy)if(k.startsWith(u.kod))s+=tot(h.gminy[k]);return s}
 function accAt(h,u){if(u.kod==='24')return h.acc;const a=[0,0,0];for(const k in h.gminy)if(k.startsWith(u.kod)&&Array.isArray(h.gminy[k]))h.gminy[k].forEach((v,i)=>a[i]+=v);return a}
@@ -457,7 +494,7 @@ const med=a=>{const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length?(
 // --- wykresy SVG (stała szerokość 640, skalowane przez CSS) ---
 function niceMax(m){if(m<=0)return 4;const s=m/4,e=10**Math.floor(Math.log10(s));for(const k of[1,2,2.5,5,10])if(k*e>=s&&k*e>=1)return Math.max(4*k*e,4);return 4}
 const tk=v=>fmt(v,Math.abs(v-Math.round(v))<1e-9?0:1);
-function svgArea(series,labs,tipF,cols=ACOL){
+function svgArea(series,labs,tipF,cols=RCOL){
   const n=labs.length,tt=labs.map((_,i)=>series.reduce((s,a)=>s+a[i],0)),ym=niceMax(Math.max(...tt)),W=640,H=220,L=50,R=12,T=10,B=26,pw=W-L-R,ph=H-T-B;
   const X=i=>L+(n>1?pw*i/(n-1):pw/2),Y=v=>T+ph-ph*v/ym;let g='';
   for(let t=0;t<5;t++){const v=ym*t/4,y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" class="gr"/><text x="${L-6}" y="${y+4}" class="ax" text-anchor="end">${tk(v)}</text>`}
@@ -489,7 +526,7 @@ function svgChanges(rows,labs){
     if(!r.some(v=>v))g+=`<text x="${cx}" y="${z-5}" class="ax" text-anchor="middle">0</text>`});
   return `<svg viewBox="0 0 ${W} ${H}" class="rch" role="img" aria-label="Zmiany między odczytami">${g}</svg>`;
 }
-const rLeg=()=>'<div class="rlg">'+ACC.map((a,i)=>`<span><b style="background:${ACOL[i]}"></b>${a}</span>`).join('')+'</div>';
+const rLeg=()=>'<div class="rlg">'+ACC.map((a,i)=>`<span><b style="background:${RCOL[i]}"></b>${a}</span>`).join('')+'</div>';
 // --- mapa obszaru (SVG) ---
 const rings=f=>f.geometry.type==='Polygon'?[f.geometry.coordinates[0]]:f.geometry.coordinates.map(p=>p[0]);
 function proj(bb,W,pad){const k=Math.cos((bb[1]+bb[3])/2*Math.PI/180),sc=(W-2*pad)/((bb[2]-bb[0])*k),H=(bb[3]-bb[1])*sc+2*pad;return{H,f:(x,y)=>[(x-bb[0])*k*sc+pad,(bb[3]-y)*sc+pad]}}
@@ -508,7 +545,7 @@ function rMap(u,hi){
     const[x,y]=pr.f(...cen(u.f));lbl+=`<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" class="lb big">${esc(u.name)}</text>`;
     pts=PTS.filter(p=>inV(p[1],p[0]));r=3.2}
   if(hi)pts=pts.slice().sort((a,b)=>hi.has(a[5])-hi.has(b[5]));
-  const dots=pts.map(p=>{const[x,y]=pr.f(p[1],p[0]),out=lv==='gm'&&p[3]!==u.kod,h=hi&&hi.has(p[5])&&!out,c=hi?(h?'#c0392b':'#b9c2cb'):out?'#a3adb8':ACOL[p[2]];return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${out?r-.8:h&&lv==='woj'?r+.6:r}" fill="${c}"${out?' class="ou"':''}>${lv==='woj'?'':`<title>${esc(p[4])}${hi?'':' · '+ACC[p[2]]}</title>`}</circle>`}).join('');
+  const dots=pts.map(p=>{const[x,y]=pr.f(p[1],p[0]),out=lv==='gm'&&p[3]!==u.kod,h=hi&&hi.has(p[5])&&!out,c=hi?(h?'#c0392b':'#b9c2cb'):out?'#a3adb8':RCOL[p[2]];return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${out?r-.8:h&&lv==='woj'?r+.6:r}" fill="${c}"${out?' class="ou"':''}>${lv==='woj'?'':`<title>${esc(p[4])}${hi?'':' · '+ACC[p[2]]}</title>`}</circle>`}).join('');
   return `<svg viewBox="0 0 ${W} ${pr.H.toFixed(0)}" class="rmap" role="img" aria-label="Mapa punktów: ${esc(u.name)}">${base}${dots}${lbl}</svg>`;
 }
 // --- dane raportu ---
@@ -587,7 +624,7 @@ function rRender(){
     ['Na 10 tys. mieszkańców',fmt(R.p10.at(-1),2),(kRank?`miejsce ${kRank} · `:'')+`ludność ${fmt(u.pop)}`],
     ['Zmiany w okresie',sum[0]||sum[1]?`+${fmt(sum[0])} / −${fmt(sum[1])}`:'brak',`${fmt(sum[2])} zmienionych (adres, położenie, dostępność)`],
     ['Odczyty bez zmian',`${quiet} z ${chs.length}`,lastCh?`ostatnia zmiana: ${pd(lastCh)}`:'brak zmian od początku pomiarów']];
-  const sb=cmp.map(([nm,a])=>{const t=a[0]+a[1]+a[2];return `<div class="rsb"><span>${esc(nm)}</span><span class="rbar">${t?a.map((v,i)=>v?`<i style="width:${v/t*100}%;background:${ACOL[i]}" title="${ACC[i]}: ${v} (${fmt(v/t*100,1)}%)"></i>`:'').join(''):'<i class="em">brak punktów</i>'}</span><em>${t?a.map(v=>fmt(v/t*100)+'%').join(' · '):'–'}</em></div>`}).join('');
+  const sb=cmp.map(([nm,a])=>{const t=a[0]+a[1]+a[2];return `<div class="rsb"><span>${esc(nm)}</span><span class="rbar">${t?a.map((v,i)=>v?`<i style="width:${v/t*100}%;background:${RCOL[i]}" title="${ACC[i]}: ${v} (${fmt(v/t*100,1)}%)"></i>`:'').join(''):'<i class="em">brak punktów</i>'}</span><em>${t?a.map(v=>fmt(v/t*100)+'%').join(' · '):'–'}</em></div>`}).join('');
   const mt=(rows,cls,t)=>`<div><h4>${t}</h4><table><thead><tr><th>Gmina</th><th>Zmiana</th><th>${sd(d0)} → ${sd(d1)}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.g.name)}</td><td class="${cls}">${r.d>0?'+':'−'}${fmt(Math.abs(r.d))}</td><td>${fmt(r.a)} → ${fmt(r.b)}</td></tr>`).join('')||'<tr><td colspan="3">brak</td></tr>'}</tbody></table></div>`;
   const rows=H.map((h,i)=>[pd(h.date),ns[i],...acc[i],fmt(R.p10[i],2),...(i?chs[i-1]:['–','–','–'])]);
   const empty=t=>`<p class="rem">${t}</p>`;
@@ -818,6 +855,8 @@ function eExcel(go){
       gs.forEach(g=>add([head,...rows.filter(x=>x.g===g).map(line)],gName(g).replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31),W))}
   },'bledy-');
 }
+// etykiety osi czasu: pomija datę leżącą bliżej niż 5 dni od kolejnej, żeby się nie nakładały (ostatnia zostaje)
+const spread=X=>X.filter((v,i)=>i===X.length-1||X[i+1]-v>=5*864e5).map(v=>({value:v}));
 function stats(){
   if(typeof Chart==='undefined'||!HIST.length){$('#stNote').textContent='Brak danych historycznych lub nie udało się wczytać biblioteki wykresów.';return}
   const u=selected,woj=units['24'],H=HIST;
@@ -828,7 +867,7 @@ function stats(){
   const cc=v=>{const e=document.createElement('i');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c},mute=cc('--mute'),line=cc('--line');
   Chart.defaults.color=mute;Chart.defaults.borderColor=line;Chart.defaults.font.family='Inter,system-ui,sans-serif';Chart.defaults.animation=false;
   const X=H.map(h=>Date.parse(h.date));
-  const xAxis={type:'linear',min:X[0]-3*864e5,max:X[X.length-1]+3*864e5,afterBuildTicks:a=>{a.ticks=X.map(v=>({value:v}))},ticks:{callback:v=>pd(new Date(v).toISOString().slice(0,10)).replace(/\.\d{4}$/,''),maxRotation:0,autoSkip:true},grid:{display:false}};
+  const xAxis={type:'linear',min:X[0]-3*864e5,max:X[X.length-1]+3*864e5,afterBuildTicks:a=>{a.ticks=spread(X)},ticks:{callback:v=>pd(new Date(v).toISOString().slice(0,10)).replace(/\.\d{4}$/,''),maxRotation:0,autoSkip:true},grid:{display:false}};
   const tt={callbacks:{title:it=>{const h=H[X.indexOf(it[0].parsed.x)];return h?pd(h.date)+(h.previous?` (od ${pd(h.previous)})`:''):''}}};
   const mk=(id,cfg)=>{if(charts[id])charts[id].destroy();charts[id]=new Chart($('#'+id),cfg)};
   const acc=H.map(h=>accAt(h,u)),n=acc.map(a=>a[0]+a[1]+a[2]);
@@ -848,11 +887,11 @@ function stats(){
       {label:'Usunięte',data:X3.map((x,j)=>({x,y:-ch[j+1][1]})),backgroundColor:'#d14b3d',stack:'s'},
       {label:'Zmienione',data:X3.map((x,j)=>({x,y:ch[j+1][2]})),backgroundColor:'#8a96a3',stack:'c'}]},
     options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},datasets:{bar:{barThickness:16}},
-      scales:{x:{...xAxis,afterBuildTicks:a=>{a.ticks=X3.map(v=>({value:v}))}},y:{stacked:false,ticks:{callback:v=>fmt(v)}}},
+      scales:{x:{...xAxis,afterBuildTicks:a=>{a.ticks=spread(X3)}},y:{stacked:false,ticks:{callback:v=>fmt(v)}}},
       plugins:{tooltip:{...tt,callbacks:{...tt.callbacks,label:c=>`${c.dataset.label}: ${fmt(Math.abs(c.parsed.y))}`+(c.datasetIndex===2&&u.kod==='24'?cb(H[c.dataIndex+1]):'')}},legend:{position:'bottom'}}}});
   // 4
   const wn=H.map(h=>h.total),ds=[{label:u.name,data:X.map((x,j)=>({x,y:u.pop?n[j]/u.pop*1e4:null})),borderColor:'#f39200',backgroundColor:'#f39200',pointRadius:3,tension:0}];
-  if(u.kod!=='24')ds.push({label:'województwo śląskie',data:X.map((x,j)=>({x,y:wn[j]/woj.pop*1e4})),borderColor:'#0b3d91',backgroundColor:'#0b3d91',borderDash:[5,4],pointRadius:2,tension:0});
+  if(u.kod!=='24')ds.push({label:'województwo śląskie',data:X.map((x,j)=>({x,y:wn[j]/woj.pop*1e4})),borderColor:OUT(),backgroundColor:OUT(),borderDash:[5,4],pointRadius:2,tension:0});
   $('#ch4sub').textContent=u.kod==='24'?'ludność stała (GUS, 1.01.2024), więc zmienia się tylko liczba punktów':'na tle średniej województwa; ludność stała (GUS, 1.01.2024)';
   mk('ch4',{type:'line',data:{datasets:ds},options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:xAxis,y:{beginAtZero:true,ticks:{callback:v=>fmt(v,1)}}},
     plugins:{tooltip:{...tt,callbacks:{...tt.callbacks,label:c=>`${c.dataset.label}: ${fmt(c.parsed.y,2)}`}},legend:{position:'bottom'}}}});
