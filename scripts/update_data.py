@@ -209,11 +209,85 @@ def detect_issues(pts, date, gnames, outside_list=(), csv_gmina=None, gkinds=Non
     return out
 
 
+# ---------- pozycje zweryfikowane jako prawidłowe ----------
+# data/zweryfikowane.json: lista wpisów {nr, t, k, ids, g, data, uwaga, zgl}
+# dodawanych przez zgłoszenia (issues) „Weryfikacja: …” – patrz scripts/weryfikacja.py.
+VERIFIABLE = {"wspolrzedne", "adres_dup", "przesuniecie", "gmina_bez"}
+
+
+def ver_key(x):
+    """Klucz grupy, którą weryfikuje się w całości."""
+    t = x["t"]
+    if t == "wspolrzedne":
+        return f"{x['ll'][0]},{x['ll'][1]}"
+    if t == "adres_dup":
+        return x["a"].strip().lower()
+    if t == "przesuniecie":
+        return f"{x['id']}|{x.get('ev')}"
+    if t == "gmina_bez":
+        return x["g"]
+    return None
+
+
+def apply_verified(items, entries, pts):
+    """Dzieli problemy na bieżące i zweryfikowane. Wpis obowiązuje, dopóki grupa się
+    nie powiększyła, a żaden z jej punktów nie zmienił adresu ani położenia
+    (usunięcie punktu z grupy nie unieważnia wpisu)."""
+    by_id = {p[5]: p for p in pts}
+    groups = {}
+    for x in items:
+        if x["t"] in VERIFIABLE:
+            x["k"] = ver_key(x)
+            groups.setdefault((x["t"], x["k"]), []).append(x)
+
+    def still_same(e):
+        for pid in e.get("ids") or []:
+            p = by_id.get(pid)
+            if p is None:
+                continue
+            if e["t"] == "wspolrzedne" and f"{p[0]},{p[1]}" != e["k"]:
+                return False
+            if e["t"] == "adres_dup" and p[4].strip().lower() != e["k"]:
+                return False
+        return True
+
+    ok, stale = {}, {}
+    for e in entries:
+        key = (e["t"], e["k"])
+        grp = groups.get(key, [])
+        if e["t"] in ("wspolrzedne", "adres_dup"):
+            valid = all(x["id"] in set(e["ids"]) for x in grp) and still_same(e)
+        else:
+            valid = True
+        (ok if valid else stale)[key] = e
+    kept, verified = [], []
+    for x in items:
+        key = (x["t"], x.get("k"))
+        if key in ok:
+            e = ok[key]
+            verified.append(dict(x, zw={"nr": e["nr"], "data": e["data"], "uwaga": e["uwaga"]}))
+        else:
+            if key in stale:
+                x["d"] += f" (zweryfikowano {stale[key]['data']}, ale grupa lub dane punktu się zmieniły)"
+            kept.append(x)
+    return kept, verified
+
+
+def count_issues(items):
+    n, g = {}, {}
+    for x in items:
+        n[x["t"]] = n.get(x["t"], 0) + 1
+        if x["g"]:
+            # liczba problemów w gminie: [błędy, do weryfikacji, braki]
+            g.setdefault(x["g"], [0, 0, 0])[SEVERITY[x["t"]]] += 1
+    return n, g
+
+
 def issue_key(x):
     return f"{x['t']}|{x['id'] or x['g']}"
 
 
-def save_issues(items, date):
+def save_issues(items, date, verified=()):
     """Zapisuje data/bledy.json: bieżące problemy z datą pierwszego wykrycia
     oraz historię liczby problemów (także nowe i poprawione od poprzedniego odczytu)."""
     old = load("bledy.json", {"items": [], "hist": []})
@@ -225,15 +299,10 @@ def save_issues(items, date):
         prev = {issue_key(x): x["g"] for x in old.get("items", []) if x["t"] not in EVENT_TYPES}
     else:
         prev = None
-    first = {issue_key(x): x.get("od") for x in old.get("items", [])}
-    for x in items:
+    first = {issue_key(x): x.get("od") for x in old.get("items", []) + old.get("zw", [])}
+    for x in list(items) + list(verified):
         x["od"] = first.get(issue_key(x)) or x.get("ev") or date
-    n, g = {}, {}
-    for x in items:
-        n[x["t"]] = n.get(x["t"], 0) + 1
-        if x["g"]:
-            # liczba problemów w gminie: [błędy, do weryfikacji, braki]
-            g.setdefault(x["g"], [0, 0, 0])[SEVERITY[x["t"]]] += 1
+    n, g = count_issues(items)
     h = {"date": date, "n": n, "g": g}
     if prev is not None:
         keys = {issue_key(x) for x in items if x["t"] not in EVENT_TYPES}
@@ -245,7 +314,7 @@ def save_issues(items, date):
                 pg[prev[k]] = pg.get(prev[k], 0) + 1
         h["poprawione_g"] = pg
     hist.append(h)
-    save("bledy.json", {"date": date, "prev": prev, "items": items, "hist": hist})
+    save("bledy.json", {"date": date, "prev": prev, "items": items, "zw": list(verified), "hist": hist})
     return n
 
 
@@ -410,7 +479,9 @@ def main():
             "added": added, "removed": removed, "changed": changed,
         })
 
-    nb = save_issues(detect_issues(pts, date, gnames, outside_pts, csv_gm, gkinds), date)
+    items, verified = apply_verified(detect_issues(pts, date, gnames, outside_pts, csv_gm, gkinds),
+                                     load("zweryfikowane.json", []), pts)
+    nb = save_issues(items, date, verified)
     print("Raport błędów: " + ", ".join(f"{k} {v}" for k, v in sorted(nb.items())))
     print(f"Stan na {date}: {len(pts)} punktów w woj. {WOJ} (cała Polska: {total_pl}).")
     print(f"Pominięte (poza granicami / błędne współrzędne): {len(outside)}"

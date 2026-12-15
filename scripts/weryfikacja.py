@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Dodaje lub cofa pozycje „zweryfikowane jako prawidłowe” w raporcie błędów.
+
+Uruchamiany przez .github/workflows/weryfikacja.yml, gdy właściciel repozytorium
+utworzy zgłoszenie (issue) „Weryfikacja: …” przyciskiem w zakładce Raporty.
+Treść zgłoszenia zawiera blok ```json z danymi:
+  {"akcja": "dodaj", "uwaga": "…", "pozycje": [{"t": …, "k": …, "ids": […], "g": …}]}
+  {"akcja": "cofnij", "nr": [3, 5]}
+
+Zapisuje data/zweryfikowane.json i od razu przelicza data/bledy.json
+(bez pobierania danych źródłowych). Wynik w pliku z argumentu --out (Markdown,
+treść komentarza do zgłoszenia).
+
+Użycie lokalne:  ISSUE_BODY="$(cat tresc.md)" ISSUE_NUMBER=12 python scripts/weryfikacja.py
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import update_data as U  # noqa: E402
+
+NAMES = {"wspolrzedne": "te same współrzędne", "adres_dup": "powtórzony adres",
+         "przesuniecie": "przesunięcie ponad 500 m", "gmina_bez": "gmina bez punktów"}
+
+
+def fail(out, msg):
+    with open(out, "w", encoding="utf-8") as fh:
+        fh.write(f"❌ Nie udało się zapisać weryfikacji: {msg}\n")
+    sys.exit(msg)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="wynik.md")
+    args = ap.parse_args()
+    body = os.environ.get("ISSUE_BODY", "")
+    nr_zgl = int(os.environ.get("ISSUE_NUMBER") or 0)
+    m = re.search(r"```json\s*(\{.*?\})\s*```", body, re.S)
+    if not m:
+        fail(args.out, "w treści zgłoszenia brakuje bloku z danymi (```json … ```).")
+    try:
+        req = json.loads(m.group(1))
+    except ValueError as e:
+        fail(args.out, f"błędny format danych ({e}).")
+
+    entries = U.load("zweryfikowane.json", [])
+    today = dt.date.today().isoformat()
+    lines = []
+    if req.get("akcja") == "dodaj":
+        uwaga = (req.get("uwaga") or "").strip()
+        if not uwaga:
+            fail(args.out, "uwaga jest wymagana.")
+        poz = req.get("pozycje") or []
+        if not poz:
+            fail(args.out, "brak pozycji do oznaczenia.")
+        nr = max([e["nr"] for e in entries] + [0])
+        have = {(e["t"], e["k"]): e for e in entries}
+        for p in poz:
+            if p.get("t") not in U.VERIFIABLE or not p.get("k"):
+                fail(args.out, f"tego rodzaju problemu nie można oznaczyć jako prawidłowy: {p.get('t')}.")
+            old = have.get((p["t"], p["k"]))
+            if old:
+                entries.remove(old)   # ponowna weryfikacja zmienionej grupy zastępuje stary wpis
+            nr += 1
+            entries.append({"nr": nr, "t": p["t"], "k": p["k"], "ids": p.get("ids") or [],
+                            "g": p.get("g"), "data": today, "uwaga": uwaga[:500], "zgl": nr_zgl})
+            lines.append(f"- nr {nr}: {NAMES[p['t']]} – {p.get('opis') or p['k']}")
+        head = f"✅ Oznaczono jako prawidłowe ({len(poz)}). Uwaga: „{uwaga}”"
+    elif req.get("akcja") == "cofnij":
+        nrs = set(req.get("nr") or [])
+        gone = [e for e in entries if e["nr"] in nrs]
+        if not gone:
+            fail(args.out, f"nie znaleziono wpisów o numerach {sorted(nrs)}.")
+        entries = [e for e in entries if e["nr"] not in nrs]
+        lines = [f"- nr {e['nr']}: {NAMES.get(e['t'], e['t'])} – {e['k']}" for e in gone]
+        head = f"↩️ Cofnięto weryfikację ({len(gone)}). Te pozycje wrócą do raportu błędów."
+    else:
+        fail(args.out, "nieznana akcja (dozwolone: dodaj, cofnij).")
+    entries.sort(key=lambda e: e["nr"])
+    U.save("zweryfikowane.json", entries)
+
+    # przeliczenie raportu błędów na bieżących danych
+    b = U.load("bledy.json")
+    pts = U.load("points.json")["points"]
+    allx = []
+    for x in b["items"] + b.get("zw", []):
+        x = dict(x)
+        x.pop("zw", None)
+        x["d"] = re.sub(r" \(zweryfikowano .*?się zmieniły\)$", "", x["d"])
+        allx.append(x)
+    items, verified = U.apply_verified(allx, entries, pts)
+    b["items"], b["zw"] = items, verified
+    n, g = U.count_issues(items)
+    b["hist"][-1]["n"], b["hist"][-1]["g"] = n, g
+    U.save("bledy.json", b)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(head + "\n\n" + "\n".join(lines) +
+                 f"\n\nPozycji zweryfikowanych w raporcie: {len(verified)}. Strona odświeży się za ok. 1–2 minuty.\n")
+    print(head)
+
+
+if __name__ == "__main__":
+    main()

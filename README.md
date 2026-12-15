@@ -10,6 +10,10 @@ Zakładka **Raporty** tworzy raport do druku dla województwa, powiatu lub gminy
 
 W tej samej zakładce jest **raport błędów i braków** (przełącznik „Błędy i braki”, link `#bledy`): lista punktów do sprawdzenia dla województwa, powiatu lub gminy z rodzajem problemu, opisem, tym, co sprawdzić, datą pierwszego wykrycia i pustą kolumną „Uwagi gminy”. Wykrywane są: współrzędne poza województwem, brak adresu lub numeru, adres w mieście bez ulicy, gmina w źródle niezgodna ze współrzędnymi (błędy); punkty o tych samych współrzędnych, powtórzone adresy, przesunięcie o ponad 500 m (do weryfikacji); punkty usunięte w ostatnich 90 dniach i gminy bez punktów (braki). Raport pokazuje też, ile problemów doszło i ile poprawiono od poprzedniego odczytu.
 
+**Oznaczanie jako prawidłowe.** Pozycje „do weryfikacji” i „gmina bez punktów”, które okazały się poprawne (np. kilka klatek pod jednym adresem), zaznacza się w raporcie błędów, wpisuje uwagę i klika „Oznacz jako prawidłowe”. Otwiera się gotowe zgłoszenie (issue) na GitHubie; po kliknięciu „Create” automat (`.github/workflows/weryfikacja.yml`, `scripts/weryfikacja.py`) dopisuje wpis do `data/zweryfikowane.json`, przelicza raport, zamyka zgłoszenie i publikuje stronę. Działa tylko dla zgłoszeń właściciela repozytorium. Wpis przestaje obowiązywać, gdy pod adresem lub w miejscu pojawi się nowy punkt albo któryś punkt zmieni adres lub położenie. Cofnięcie: przycisk „Cofnij” w sekcji „Zweryfikowane jako prawidłowe”.
+
+Każdy raport można też zapisać jako plik Word (przycisk „Eksport do Worda”), żeby przed wydrukiem coś usunąć albo dopisać komentarz.
+
 Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz niżej)
 
 ## Co jest w repozytorium
@@ -23,6 +27,7 @@ Strona: https://michal-kon.github.io/PS/ (po włączeniu GitHub Pages, patrz ni�
 | `data/history.json` | jeden wpis na każdy odczyt (od 7.09.2026): suma, struktura dostępności, nowe / usunięte / zmienione (także w podziale na rodzaj zmiany), dla każdej gminy liczba punktów wg dostępności (`gminy`) i zmiany `[nowe, usunięte, zmienione]` (`gch`) |
 | `data/changes/RRRR-MM-DD.json` | szczegółowa lista zmian z danego tygodnia (które punkty doszły, zniknęły, zmieniły adres, położenie lub dostępność) |
 | `data/bledy.json` | raport błędów i braków: bieżące problemy z datą pierwszego wykrycia i historia ich liczby (tworzony przez skrypt aktualizacji) |
+| `data/zweryfikowane.json` | pozycje raportu błędów oznaczone jako prawidłowe (numer, rodzaj, punkty, data, uwaga, numer zgłoszenia) |
 | `scripts/update_data.py` | skrypt aktualizacji (tylko standardowy Python, bez dodatkowych pakietów) |
 | `scripts/rebuild_history.sh` | odtworzenie całej historii od zera z archiwalnych plików CSV |
 | `.github/workflows/update-data.yml` | automatyczna aktualizacja w każdy wtorek |
