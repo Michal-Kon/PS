@@ -64,6 +64,7 @@ tbody tr{cursor:pointer}
 .leaflet-popup.tt .leaflet-popup-content-wrapper,.leaflet-popup.tt .leaflet-popup-tip{background:var(--bg);color:var(--ink)}
 .leaflet-popup.tt .leaflet-popup-content{margin:12px 14px;font:13px Inter,sans-serif}
 .leaflet-popup.tt a.leaflet-popup-close-button{font-size:20px;width:28px;height:28px;color:var(--mute)}
+.leaflet-popup.tt.notip .leaflet-popup-tip-container{display:none}
 .hint{font-size:13px;color:var(--mute);margin:4px 0 0}
 .tt .th{font:600 16px/1.2 "Source Serif 4",Georgia,serif}
 .tt .tm{font-size:12px;color:var(--mute);margin-top:3px}.tt .tm b{color:var(--ink)}
@@ -292,7 +293,8 @@ function init(){
   new Home().addTo(map);
   // kliknięcie w tło: okienko z informacjami o jednostce; dwuklik: przybliżenie do jednostki i karta po prawej.
   // Od poziomu ulic (STREET) kliknięcia w tło nic nie robią – działają tylko punkty.
-  tt=L.popup({className:'tt',maxWidth:300,minWidth:250,autoPanPadding:[20,20]});
+  tt=L.popup({className:'tt',maxWidth:300,minWidth:250,autoPan:false});
+  map.on('zoomend moveend resize',()=>{if(map.hasLayer(tt))fitPopup()});
   let clickTimer=null;
   const unitAt=ll=>list().find(u=>u.f&&contains(u,ll.lng,ll.lat))||null;
   map.on('click',e=>{
@@ -367,7 +369,20 @@ function highlight(u){
 function openUnit(u,ll){
   if(!u){map.closePopup(tt);return}
   tt.setLatLng(ll).setContent(tip(u)+'<div class="tm">Dwuklik: przybliż i pokaż szczegóły</div>');
-  map.openPopup(tt);highlight(u);
+  map.openPopup(tt);highlight(u);fitPopup();
+}
+// Okienko zawsze w całości w obrębie mapy. Przesuwanie mapy (autoPan) nie działa, bo mapa
+// jest ograniczona do województwa, więc przy krawędzi okienko otwiera się pod kliknięciem
+// albo przesuwa w bok (wtedy bez „dzióbka”).
+function fitPopup(){
+  const c=tt.getElement();if(!c)return;
+  tt.options.offset=L.point(0,7);tt.update();c.classList.remove('notip');
+  const m=map.getContainer().getBoundingClientRect(),r=c.getBoundingClientRect(),M=8;
+  let dx=0,dy=0;
+  if(r.top<m.top+M)dy=Math.min(r.height+24,m.bottom-M-r.bottom);  // pod kliknięciem, ale nie poza dół mapy
+  if(r.top+dy<m.top+M)dy=m.top+M-r.top;
+  if(r.left<m.left+M)dx=m.left+M-r.left;else if(r.right>m.right-M)dx=m.right-M-r.right;
+  if(dx||dy){tt.options.offset=L.point(dx,7+dy);tt.update();c.classList.add('notip')}
 }
 function tip(u){
   const par=u.kod.length===7?units[u.parent]:null;
