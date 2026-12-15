@@ -1,0 +1,59 @@
+# Przelicza 5-minutowe zasięgi dojścia pieszego do punktów schronienia
+# (scripts/zasiegi/licz_zasiegi.py) dla całego województwa i publikuje je
+# jako plik zasiegi-data.zip w wydaniu „zasiegi-dane”. Dane są duże, więc
+# nie trafiają do historii repozytorium; publikacja strony pobiera je z wydania.
+name: Zasięgi 5 minut
+
+on:
+  schedule:
+    # wtorek 10:00 czasu polskiego, po cotygodniowej aktualizacji punktów (7:00)
+    - cron: "0 10 * * 2"
+      timezone: "Europe/Warsaw"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/zasiegi/**", ".github/workflows/zasiegi.yml"]
+  pull_request:
+    paths: ["scripts/zasiegi/**", ".github/workflows/zasiegi.yml"]
+
+concurrency:
+  group: zasiegi
+  cancel-in-progress: false
+
+jobs:
+  licz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install shapely pyproj pyarrow pyshp numpy
+      - name: Przelicz zasięgi
+        env:
+          ZASIEGI_OUT: ${{ runner.temp }}/zasiegi
+          ZASIEGI_CACHE: ${{ runner.temp }}/cache
+        # w PR tylko próba na jednej gminie (Knurów), bez publikacji
+        run: python scripts/zasiegi/licz_zasiegi.py ${{ github.event_name == 'pull_request' && '2405011' || '' }}
+      - name: Opublikuj dane w wydaniu „zasiegi-dane”
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "${{ runner.temp }}/zasiegi" && zip -q -9 "${{ runner.temp }}/zasiegi-data.zip" *.json
+          gh release view zasiegi-dane >/dev/null 2>&1 || gh release create zasiegi-dane --title "Dane zasięgów 5 minut" --notes "Plik zasiegi-data.zip tworzy automat „Zasięgi 5 minut”. Nie usuwać: strona pobiera go przy publikacji." --latest=false
+          gh release upload zasiegi-dane "${{ runner.temp }}/zasiegi-data.zip" --clobber
+
+  deploy:
+    needs: licz
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
