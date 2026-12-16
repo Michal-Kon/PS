@@ -182,6 +182,11 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 .pdet{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:4px 10px}.pdet summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
 #rep .pbar input{background:#fff;color:#121212;border-color:#c3ccd5}#rep .pdet{border-color:var(--l)}
 .zun{font-size:14px;color:var(--mute)}
+.pngmap{margin-left:auto}
+.bmctl{position:relative}.bmctl a.bmbtn{display:flex;align-items:center;justify-content:center}
+.bmbox{position:absolute;right:0;top:calc(100% + 4px);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:210px;box-shadow:0 2px 8px #0003;font:13px Inter,sans-serif}
+.bmbox .bmh{font-weight:600;margin-bottom:4px}.bmbox label{display:flex;gap:6px;align-items:center;padding:3px 0;cursor:pointer;white-space:nowrap}
+.bm-orto .leaflet-tile-pane{filter:none!important}
 .zerr{display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:var(--mute);font-size:14px}
 .zas h3{margin:0 0 8px}
 .zsp{display:flex;flex-direction:column;gap:6px}
@@ -226,6 +231,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <option value="perkm">Punkty na 10 km²</option>
 </select>
 <label class="ck"><input type="checkbox" id="showPts" checked> Pokaż punkty</label>
+<button type="button" class="btn sm pngmap" id="mapPng" title="Zapisz widoczny fragment mapy z legendą">Pobierz PNG</button>
 </div>
 <div class="mapwrap"><div id="map" aria-label="Mapa województwa śląskiego"></div><div id="load">Wczytywanie danych…</div></div>
 <div class="legend" id="legend"></div>
@@ -247,6 +253,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <div class="bar">
 <div class="seg" id="zDiv" role="group" aria-label="Podział"><button data-l="woj" aria-pressed="false">Województwo</button><button data-l="pow" aria-pressed="true">Powiaty</button><button data-l="gm" aria-pressed="false">Gminy</button></div>
 <label class="zun">Zakres: <select id="zUnit" aria-label="Jednostka zasięgów"></select></label>
+<button type="button" class="btn sm pngmap" id="zPng" title="Zapisz mapę wybranej jednostki z legendą">Pobierz PNG</button>
 </div>
 <div class="mapwrap"><div id="zMap"><div class="zerr">Wczytywanie zasięgów…</div></div></div>
 <div class="legend" id="zLeg"></div>
@@ -304,7 +311,8 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
-<script src="zasiegi.js?v=24"></script>
+<script src="podklad.js?v=1"></script>
+<script src="zasiegi.js?v=25"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -380,7 +388,7 @@ function mapLimits(m,wb){
 function init(){
   map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true,doubleClickZoom:false});
   map.attributionControl.setPrefix('').addAttribution('Granice: PRG/GUGiK · Punkty: KG PSP');
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  BASE.attach(map);
   wojLayer=L.geoJSON(W,{style:()=>({color:OUT(),weight:2.5,fill:false}),interactive:false}).addTo(map);
   home=mapLimits(map,wojLayer.getBounds());
   // kliknięcie w tło: okienko z informacjami o jednostce i od razu jej karta po prawej; dwuklik: dodatkowo przybliżenie do jednostki.
@@ -410,6 +418,14 @@ function init(){
   ['woj','pow','gm'].forEach(l=>$('#lv-'+l).onclick=()=>{level=l;['woj','pow','gm'].forEach(x=>$('#lv-'+x).setAttribute('aria-pressed',x===l));draw();table();});
   $('#metric').onchange=e=>{metric=e.target.value;sortK=metric;draw();table()};
   $('#showPts').onchange=e=>e.target.checked?ptsLayer.addTo(map):ptsLayer.remove();
+  // PNG: widoczny fragment mapy (z przybliżeniem), tytuł wg podziału i wskaźnika, legenda, data
+  $('#mapPng').onclick=e=>BASE.run(e.currentTarget,()=>{
+    const mt=$('#metric').selectedOptions[0].textContent,lv={woj:'województwo',pow:'powiaty',gm:'gminy'}[level];
+    const t=level==='woj'?'Punkty schronienia – województwo śląskie':`${mt} – ${lv}, województwo śląskie`;
+    const pts=map.hasLayer(ptsLayer);
+    return BASE.png(map,{t,sub:`Stan na ${pd(META.date)}${pts?` · punkty: ${fmt(PTS.length)}`:''}`,leg:$('#legend'),legKeep:c=>pts||!c.querySelector('.dot'),
+      file:`mapa-${level==='woj'?'wojewodztwo':lv+'-'+BASE.slug(mt)}-${META.date}.png`});
+  });
   document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortD=sortK===k?-sortD:(k==='name'?1:-1);sortK=k;table()});
   table();
 }

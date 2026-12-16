@@ -16,7 +16,7 @@ const PROP={},PCOL='#e8590c';
 // rejestr odrzuconych propozycji (data/propozycje_odrzucone.json, zapisywany przez automat „Rejestr propozycji punktów”)
 let REJ=null;const loadRej=()=>REJ?Promise.resolve(REJ):jf('data/propozycje_odrzucone.json').then(r=>REJ=r,()=>REJ=[]);
 const loadProp=k=>loadRej().then(()=>PROP[k]!==undefined?PROP[k]:jf(D+`propozycje_${k}.json`).then(d=>PROP[k]=d,()=>PROP[k]=null));
-const pd_=d=>d?(typeof pd=='function'?pd(d):d):'–';
+const pd_=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d||'');return m?`${+m[3]}.${+m[2]}.${m[1]}`:(d||'–')}; // data jak w reszcie aplikacji (15.12.2026)
 const propOpis=d=>`Liczone dla seniorów: ${fm(d.v,1)} m/s (${fm(d.v*3.6,1)} km/h), ${d.czas_s/60} min, ${fm(Math.round(d.v*d.czas_s))} m. Kandydaci: szkoły, przedszkola, urzędy, straż pożarna, przychodnie, szpitale, ośrodki pomocy społecznej, hale sportowe, domy kultury i biblioteki z BDOT10k. Pominięte: budynki z punktem, bliżej niż ${d.min_odl_m} m po drogach od istniejącego punktu i odrzucone w rejestrze. Kolejność: każda następna propozycja obejmuje najwięcej budynków mieszkalnych, których nie obejmują punkty ani wcześniejsze propozycje.`;
 const propKoniec=d=>{const st=d.statystyka||{};return `Brak kolejnych budynków publicznych, które zwiększyłyby zasięg w gminie (kandydaci: ${st.kandydaci||0}; z punktem: ${st.z_punktem||0}; bliżej niż ${d.min_odl_m} m od punktu: ${st.za_blisko||0}; odrzucone: ${st.odrzucone||0}; bez nowych budynków w zasięgu: ${st.bez_zysku||0}).`};
 let H=null; // łącze z główną aplikacją (index.html): jednostki, wspólny wybór, ograniczenie mapy, okienko
@@ -38,7 +38,7 @@ function init(kod){
   ready=Promise.all([jf(D+'meta.json'),jf('data/gminy.json'),jf('data/powiaty.json'),jf('data/woj.json'),jf('data/points.json')]).then(([m,g,p,w,pts])=>{
     M=m;GJ=g;PJ=p;WJ=w;PT=pts.points;
     map=L.map('zMap',{zoomSnap:.25,doubleClickZoom:false});
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Overture Maps · BDOT10k GUGiK'}).addTo(map);
+    map.attributionControl.setPrefix('').addAttribution('Sieć: Overture Maps · Budynki: BDOT10k GUGiK · Punkty: KG PSP');BASE.attach(map);
     map.createPane('zch').style.zIndex=405;map.createPane('zcov').style.zIndex=410;map.getPane('zcov').classList.add('zcov');
     map.createPane('zdet').style.zIndex=420;map.createPane('zbnd').style.zIndex=430;map.getPane('zbnd').style.pointerEvents='none';
     lyCh=L.layerGroup().addTo(map);lyBnd=L.layerGroup().addTo(map);lyCov=L.layerGroup().addTo(map);lyDet=L.layerGroup().addTo(map);
@@ -75,8 +75,9 @@ function init(kod){
     q('#zAcc').innerHTML=AC.map(a=>`<label><input type="checkbox" value="${a.i}" checked><span class="dot" style="background:${a.c}"></span>${a.n}</label>`).join('');
     q('#zAcc').onchange=e=>{const i=+e.target.value;e.target.checked?S.acc.add(i):S.acc.delete(i);draw()};
     map.on('zoomend moveend',()=>detail());
+    q('#zPng').onclick=e=>BASE.run(e.currentTarget,pngZ);
     q('#zLeg').innerHTML=`<span>Udział budynków mieszkalnych w zasięgu:</span>${ZRAMP.map((c,i)=>`<span class="ramp"><i style="background:${c}"></i>${i==0?'<'+ZBR[0]:i==5?'≥'+ZBR[4]:ZBR[i-1]+'–'+ZBR[i]}%</span>`).join('')}<span>· od przybliżenia ${DETAIL} pasy zasięgów</span>`;
-    q('#zNote').innerHTML=`Liczony jest sam marsz przez ${M.czas_s/60} minut, bez czasu reakcji. Start od ściany budynku z punktem, najbliższej drogi, chodnika lub ścieżki; punkt poza obrysem przypisany do budynku w promieniu 20 m, a gdy go brak, start od punktu. Dalej tylko po sieci: drogi, chodniki, ścieżki parkowe i osiedlowe (bez autostrad, dróg ekspresowych i dróg z zakazem wejścia), schody ×${fm(M.schody,1)}. Zasięg to pas ${M.pas_m} m z każdej strony osi drogi, przycięty do obrysów budynków; może wychodzić poza gminę, powiat i województwo. „Budynek mieszkalny w zasięgu” to budynek mieszkalny z BDOT10k w danej gminie, którego obrys styka się z pasem zasięgu (od dowolnego punktu, także z sąsiedniej gminy).<br>Źródła: sieć – ${ex(M.zrodla.siec)}; budynki – ${ex(M.zrodla.budynki)}. Zasięgi przeliczone dla punktów z odczytu ${typeof pd=='function'?pd(M.date):M.date}.`;
+    q('#zNote').innerHTML=`Liczony jest sam marsz przez ${M.czas_s/60} minut, bez czasu reakcji. Start od ściany budynku z punktem, najbliższej drogi, chodnika lub ścieżki; punkt poza obrysem przypisany do budynku w promieniu 20 m, a gdy go brak, start od punktu. Dalej tylko po sieci: drogi, chodniki, ścieżki parkowe i osiedlowe (bez autostrad, dróg ekspresowych i dróg z zakazem wejścia), schody ×${fm(M.schody,1)}. Zasięg to pas ${M.pas_m} m z każdej strony osi drogi, przycięty do obrysów budynków; może wychodzić poza gminę, powiat i województwo. „Budynek mieszkalny w zasięgu” to budynek mieszkalny z BDOT10k w danej gminie, którego obrys styka się z pasem zasięgu (od dowolnego punktu, także z sąsiedniej gminy).<br>Źródła: sieć – ${ex(M.zrodla.siec)}; budynki – ${ex(M.zrodla.budynki)}. Zasięgi przeliczone dla punktów z odczytu ${pd_(M.date)}.`;
     chor();go(kod||'24',true,false);
   }).catch(e=>{q('#zMap').innerHTML=`<div class="zerr">Nie udało się wczytać danych zasięgów (${ex(e.message)}). Dane powstają w automacie „Zasięgi 5 minut”.</div>`;ready=null});
   return ready;
@@ -151,6 +152,27 @@ async function openPt(p){
   if(!o){go(k,true);q('#zStats').innerHTML=`<b>${ex(p[4])}</b><div class="zm">Ten punkt doszedł po przeliczeniu zasięgów (odczyt ${ex(M.date)}) i nie ma jeszcze zasięgu.</div>`;return}
   S.kod=S.gm=k;S.pow=k.slice(0,4);S.obj=o;S.lvl='pt';ui();draw(true);
   H.pick(k);
+}
+// PNG: mapa przycięta do jednostki z „Zakres” (albo do zasięgu wybranego punktu), tytuł, legenda, data
+async function pngZ(){
+  map.closePopup(tt);draw(true);
+  await new Promise(r=>setTimeout(r,50));
+  await Promise.all(Object.values(covLoading).map(p=>p.catch(()=>{})));
+  await new Promise(r=>setTimeout(r,350));
+  const sp=SP.find(s=>s.k==S.sp),v=M.predkosci[S.sp],min=M.czas_s/60,pt=S.lvl=='pt'&&S.obj,z=map.getZoom();
+  const accTxt=S.acc.size==3?'wszystkie punkty':'punkty: '+AC.filter(a=>S.acc.has(a.i)).map(a=>a.n.toLowerCase()).join(', ');
+  const crop=pt?L.geoJSON(S.obj.z.sprawni).getBounds():L.geoJSON(bnd()).getBounds();
+  const it=[];
+  if(pt)SP.forEach(s=>it.push({c:[s.c],t:s.n+(s.k==S.sp?' (wybrana grupa)':'')}));
+  else{if(z<11){it.push({c:[],t:'Udział budynków mieszkalnych w zasięgu:'});ZRAMP.forEach((c,i)=>it.push({c:[c],t:i==0?'<'+ZBR[0]+'%':i==5?'≥'+ZBR[4]+'%':ZBR[i-1]+'–'+ZBR[i]+'%'}))}
+    if(lyCov.getLayers().length)it.push({c:[sp.c],t:`Zasięg ${min} min pieszo – ${sp.n.toLowerCase()}`})}
+  if(lyDet.getLayers().length&&S.prop&&!pt)it.push({c:[PCOL],t:'Propozycje nowych punktów (numer = kolejność)'});
+  if(lyPts.getLayers().length)AC.filter(a=>S.acc.has(a.i)).forEach(a=>it.push({c:[a.c],t:'Punkt: '+a.n.toLowerCase()}));
+  const s=share(scope()),name=pt?S.obj.pts[0][3]:uName(S.kod);
+  return H&&BASE.png(map,{t:pt?`Zasięg ${min} min pieszo od punktu – ${name}`:`Zasięg ${min} min pieszo – ${name}`,
+    sub:pt?`${sp.n} ${fm(v,1)} m/s · gmina ${gmF(S.gm).properties.nazwa} · zasięgi z odczytu ${pd_(M.date)}`
+      :`${sp.n} ${fm(v,1)} m/s · ${accTxt} · budynki mieszkalne w zasięgu: ${fm(s.p,1)}% (${fm(s.h)} z ${fm(s.t)}) · zasięgi z odczytu ${pd_(M.date)}`,
+    items:it,crop,file:`zasiegi-${BASE.slug(pt?'punkt-'+name:name)}-${S.sp}-${M.date}.png`});
 }
 function panel(){
   const sp=SP.find(s=>s.k==S.sp),el=q('#zStats');
