@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>try{const t=localStorage.getItem('ps-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{if(localStorage.getItem('ps-ed')==='1')document.documentElement.classList.add('ed');const t=localStorage.getItem('ps-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>Punkty schronienia – woj. śląskie</title>
 <meta name="description" content="Interaktywna mapa punktów schronienia w województwie śląskim z podziałem na powiaty i gminy, statystykami na 10 tys. mieszkańców, historią zmian tydzień do tygodnia i raportami do druku.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -143,6 +143,13 @@ tbody tr{cursor:pointer}
 .vbar #vMsg{margin-top:6px}.vck{width:18px;height:18px;vertical-align:-4px;margin:0 4px 0 0;cursor:pointer}
 .vdet{margin-top:18px;border:1px solid var(--l);border-radius:8px;padding:10px 14px}.vdet summary{cursor:pointer;font-weight:600;color:#1a7f37;min-height:32px;display:flex;align-items:center}
 .btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+/* tryb edycji: przyciski zatwierdzania widoczne dopiero po wpisaniu PIN-u */
+:root:not(.ed) .edo{display:none!important}
+.theme.edb{margin-left:8px}:root.ed .edb button{opacity:1;background:#f39200}
+#pinDlg{border:1px solid var(--line,#ccc);border-radius:10px;padding:18px 20px;max-width:320px;background:var(--bg);color:inherit}
+#pinDlg::backdrop{background:rgba(0,0,0,.45)}#pinDlg h2{font-size:17px;margin:0 0 6px}#pinDlg p{font-size:13px;margin:0 0 10px}
+#pinIn{font:600 22px Inter,sans-serif;letter-spacing:8px;width:120px;text-align:center;padding:6px;border:1px solid var(--blue);border-radius:8px;background:var(--bg);color:inherit}
+#pinDlg .pb2{display:flex;gap:8px;margin-top:12px}#pinErr{color:#c0392b;min-height:1em}
 .sev{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;color:#fff;white-space:nowrap}.sev.s0{background:#c0392b}.sev.s1{background:#b06f00}.sev.s2{background:#6b7785}
 .etab td,.etab th{text-align:left!important}.etab td{vertical-align:top;font-size:12.5px}.etab td small{color:var(--m)}.etab td.uw{min-width:110px;border-left:1px dashed var(--l)}.etab a{color:#0b3d91}
 .rflt{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px}
@@ -216,7 +223,11 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <button type="button" data-t="dark" title="Tryb ciemny" aria-label="Tryb ciemny"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg></button>
 <button type="button" data-t="system" title="Jak w systemie" aria-label="Tryb jak w systemie"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/></svg></button>
 </div>
+<div class="theme edb" role="group" aria-label="Tryb edycji"><button type="button" id="edBtn" title="Tryb edycji (zatwierdzanie)" aria-label="Tryb edycji" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path id="edArc" d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg></button></div>
 </div></header>
+<dialog id="pinDlg"><form method="dialog" id="pinForm"><h2>Tryb edycji</h2><p>Wpisz PIN, aby pokazać przyciski zatwierdzania i odrzucania. Zmianę i tak zapisuje dopiero zgłoszenie z konta właściciela na GitHubie.</p>
+<input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" aria-label="PIN"><p id="pinErr" role="alert"></p>
+<div class="pb2"><button class="btn" id="pinOk" value="ok">Włącz</button><button class="btn" type="button" id="pinNo">Anuluj</button></div></form></dialog>
 
 <nav class="tabs" role="tablist" aria-label="Widok">
 <div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-zas" aria-selected="false" aria-controls="view-zas">Zasięgi</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button><button role="tab" id="tab-cmp" aria-selected="false" aria-controls="view-cmp">Porównanie</button><button role="tab" id="tab-rep" aria-selected="false" aria-controls="view-rep">Raporty</button></div>
@@ -315,7 +326,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="podklad.js?v=1"></script>
-<script src="zasiegi.js?v=25"></script>
+<script src="zasiegi.js?v=26"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -842,11 +853,11 @@ function eRender(){
   <section class="pb"><h3>Liczba problemów w kolejnych odczytach</h3>${sevLeg}${svgArea([0,1,2].map(k=>H.map(c=>c[k])),labs,tip,SCOL)}<p class="rn">Przesunięcia są pokazywane przez ${90} dni od zdarzenia.</p></section>
   ${glShow.length>1?`<section><h3>${lv==='woj'?'15 gmin z największą liczbą problemów':'Problemy w gminach powiatu'}</h3><table class="rref"><thead><tr><th>Gmina</th>${SEV.map(s=>`<th>${s}</th>`).join('')}<th>Razem</th></tr></thead><tbody>${glShow.map(r=>`<tr><td>${esc(r.g.name)}</td>${r.c.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(r.t)}</b></td></tr>`).join('')}</tbody></table></section>`:''}
   <section class="pb"><h3>Lista do sprawdzenia (${fmt(rows.length)})</h3>
-  ${rows.some(x=>VER.has(x.t))?`<div class="vbar noprint"><p>Pozycje, które sprawdziłeś i które są prawidłowe (np. kilka klatek pod jednym adresem), zaznacz w pierwszej kolumnie, wpisz uwagę i kliknij przycisk. Zaznaczenie jednego punktu obejmuje całą grupę (ten sam adres lub te same współrzędne). Błędów nie da się oznaczyć – trzeba je poprawić w źródle.</p>
+  ${rows.some(x=>VER.has(x.t))?`<div class="vbar noprint edo"><p>Pozycje, które sprawdziłeś i które są prawidłowe (np. kilka klatek pod jednym adresem), zaznacz w pierwszej kolumnie, wpisz uwagę i kliknij przycisk. Zaznaczenie jednego punktu obejmuje całą grupę (ten sam adres lub te same współrzędne). Błędów nie da się oznaczyć – trzeba je poprawić w źródle.</p>
   <div><input id="vNote" maxlength="300" placeholder="Uwaga (wymagana), np. 3 klatki w jednym bloku" aria-label="Uwaga do weryfikacji"><button class="btn" id="vGo" disabled>Oznacz jako prawidłowe</button></div><p id="vMsg" class="rn" role="status"></p></div>`:''}
   <div class="rflt noprint">${SEV.map((s,i)=>`<label class="ck"><input type="checkbox" data-s="${i}" checked> ${s} (${fmt(cnt[i])})</label>`).join('')}</div>
   <div class="rsc"><table id="eTab" class="etab"><thead><tr><th>Lp.</th><th>Identyfikator</th><th>Adres</th><th>Gmina</th><th>Problem</th><th>Co sprawdzić</th><th>Wykryto</th><th>Uwagi gminy</th></tr></thead><tbody>
-  ${rows.map((x,i)=>`<tr data-s="${x.s}"${x.k?` data-g="${esc(x.t+'|'+x.k)}"`:''}><td>${VER.has(x.t)&&x.k?`<input type="checkbox" class="vck noprint" aria-label="Zaznacz do oznaczenia jako prawidłowe"> `:''}<span class="lp">${i+1}</span></td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td><span class="sev s${x.s}">${BT[x.t]?BT[x.t][1]:esc(x.t)}</span><br><small>${esc(x.d)}</small></td><td>${BT[x.t]?BT[x.t][2]:''}</td><td>${pd(x.od)}</td><td class="uw"></td></tr>`).join('')}</tbody></table></div></section>
+  ${rows.map((x,i)=>`<tr data-s="${x.s}"${x.k?` data-g="${esc(x.t+'|'+x.k)}"`:''}><td>${VER.has(x.t)&&x.k?`<input type="checkbox" class="vck noprint edo" aria-label="Zaznacz do oznaczenia jako prawidłowe"> `:''}<span class="lp">${i+1}</span></td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td><span class="sev s${x.s}">${BT[x.t]?BT[x.t][1]:esc(x.t)}</span><br><small>${esc(x.d)}</small></td><td>${BT[x.t]?BT[x.t][2]:''}</td><td>${pd(x.od)}</td><td class="uw"></td></tr>`).join('')}</tbody></table></div></section>
   <footer class="rf">Źródło: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058). Problemy wykrywane automatycznie przy cotygodniowej aktualizacji; „Wykryto” to data pierwszego wykrycia. Kolumna „Uwagi gminy” do uzupełnienia.</footer>
   ${usS(E.us)}
   ${zwS(u)}`;
@@ -857,7 +868,19 @@ function eRender(){
 }
 // --- weryfikacja: zgłoszenie (issue) w repozytorium, które zapisuje automat ---
 function repoSlug(){const h=location.hostname,p=location.pathname.split('/').filter(Boolean);return h.endsWith('.github.io')&&p[0]?h.split('.')[0]+'/'+p[0]:'Michal-Kon/PS'}
+// Tryb edycji: tylko ukrywa przyciski przed przypadkowymi osobami. Prawdziwą ochroną jest automat,
+// który przyjmuje wyłącznie zgłoszenia z konta właściciela repozytorium.
+const PIN_HASH='06ee8c375fc2bfec2fa012b812e50bf28c5d9eeeea007a8d2b6f371c377e879c'; // SHA-256 z 'ps-app:'+PIN
+const isEd=()=>document.documentElement.classList.contains('ed');
+function setEd(on){document.documentElement.classList.toggle('ed',on);try{on?localStorage.setItem('ps-ed','1'):localStorage.removeItem('ps-ed')}catch(e){}
+  const b=$('#edBtn');b.setAttribute('aria-pressed',on);b.title=on?'Wyjdź z trybu edycji':'Tryb edycji (zatwierdzanie)';$('#edArc').setAttribute('d',on?'M8 11V7.5a4 4 0 0 1 7.5-2':'M8 11V7.5a4 4 0 0 1 8 0V11')}
+async function pinOk(p){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ps-app:'+p));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')===PIN_HASH}
+{const dlg=$('#pinDlg'),inp=$('#pinIn'),err=$('#pinErr');setEd(isEd());
+  $('#edBtn').onclick=()=>{if(isEd()){setEd(false);return}inp.value='';err.textContent='';dlg.showModal();inp.focus()};
+  $('#pinNo').onclick=()=>dlg.close();
+  $('#pinForm').onsubmit=async e=>{e.preventDefault();if(await pinOk(inp.value.trim())){setEd(true);dlg.close()}else{err.textContent='Nieprawidłowy PIN.';inp.select()}};}
 function openIssue(title,text,data,msg,wait='ok. 2 minutach'){
+  if(!isEd()){msg.textContent='Zatwierdzanie jest dostępne tylko w trybie edycji.';return}
   const body=`${text}\n\nNie zmieniaj bloku poniżej – na jego podstawie automat zapisze zmianę.\n\n\`\`\`json\n${JSON.stringify(data)}\n\`\`\`\n`;
   const url=`https://github.com/${repoSlug()}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
   if(url.length>7500){msg.textContent='Zaznaczono zbyt wiele pozycji naraz. Podziel je na mniejsze części (np. po jednej gminie).';return}
@@ -890,8 +913,8 @@ function zwS(u){
   const by=new Map();zw.forEach(x=>{const n=x.zw.nr;if(!by.has(n))by.set(n,[]);by.get(n).push(x)});
   return `<details class="vdet noprint"><summary>Zweryfikowane jako prawidłowe (${fmt(by.size)} ${by.size===1?'pozycja':'pozycji'}, ${fmt(zw.length)} ${zw.length===1?'punkt':zw.length%10>=2&&zw.length%10<=4&&(zw.length%100<12||zw.length%100>14)?'punkty':'punktów'})</summary>
   <p class="rn">Te pozycje nie są liczone jako problemy. Wrócą do raportu, gdy pod adresem lub w miejscu pojawi się nowy punkt albo któryś punkt zmieni adres lub położenie.</p>
-  <div class="rsc"><table class="etab"><thead><tr><th>Nr</th><th>Rodzaj</th><th>Gmina</th><th>Adres / miejsce</th><th>Punkty</th><th>Zweryfikowano</th><th>Uwaga</th><th></th></tr></thead><tbody>
-  ${[...by].map(([n,xs])=>{const x=xs[0];return `<tr><td>${n}</td><td>${BT[x.t]?BT[x.t][1]:esc(x.t)}</td><td>${esc(gName(x.g))}</td><td>${esc(x.t==='gmina_bez'?'cała gmina':x.a)}</td><td>${x.t==='gmina_bez'?'–':xs.length}</td><td>${pd(x.zw.data)}</td><td>${esc(x.zw.uwaga)}</td><td><button class="btn sm" data-nr="${n}">Cofnij</button></td></tr>`}).join('')}</tbody></table></div><p id="zMsg" class="rn" role="status"></p></details>`;
+  <div class="rsc"><table class="etab"><thead><tr><th>Nr</th><th>Rodzaj</th><th>Gmina</th><th>Adres / miejsce</th><th>Punkty</th><th>Zweryfikowano</th><th>Uwaga</th><th class="edo"></th></tr></thead><tbody>
+  ${[...by].map(([n,xs])=>{const x=xs[0];return `<tr><td>${n}</td><td>${BT[x.t]?BT[x.t][1]:esc(x.t)}</td><td>${esc(gName(x.g))}</td><td>${esc(x.t==='gmina_bez'?'cała gmina':x.a)}</td><td>${x.t==='gmina_bez'?'–':xs.length}</td><td>${pd(x.zw.data)}</td><td>${esc(x.zw.uwaga)}</td><td class="edo"><button class="btn sm" data-nr="${n}">Cofnij</button></td></tr>`}).join('')}</tbody></table></div><p id="zMsg" class="rn" role="status"></p></details>`;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('.vdet button[data-nr]');if(!b)return;const n=+b.dataset.nr;
   openIssue(`Weryfikacja: cofnięcie nr ${n}`,`Cofnięcie weryfikacji nr ${n}. Pozycja wróci do raportu błędów.`,{akcja:'cofnij',nr:[n]},$('#zMsg'))});
