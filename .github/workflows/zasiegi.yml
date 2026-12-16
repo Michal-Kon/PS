@@ -40,6 +40,11 @@ jobs:
           ZASIEGI_CACHE: ${{ runner.temp }}/cache
         # w PR tylko próba na jednej gminie (Knurów), bez publikacji
         run: python scripts/zasiegi/licz_zasiegi.py ${{ github.event_name == 'pull_request' && '2405011' || '' }}
+      - name: Propozycje nowych punktów (pilotaż – 4 gminy)
+        env:
+          ZASIEGI_OUT: ${{ runner.temp }}/zasiegi
+          ZASIEGI_CACHE: ${{ runner.temp }}/cache
+        run: python scripts/zasiegi/propozycje.py ${{ github.event_name == 'pull_request' && '2405011' || '2466011 2405011 2403011 2401042' }}
       - name: Spakuj dane
         if: github.event_name != 'pull_request'
         run: (cd "$RUNNER_TEMP/zasiegi" && zip -q -9 "$RUNNER_TEMP/zasiegi-data.zip" *.json)

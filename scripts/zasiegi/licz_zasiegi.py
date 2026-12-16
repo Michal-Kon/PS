@@ -62,7 +62,7 @@ def overture(kind, bbox, name):
         d = ds.dataset(f'{OVERTURE}/{sub}', filesystem=pfs.S3FileSystem(anonymous=True, region='us-west-2'), format='parquet')
         f = (pc.field('bbox', 'xmin') < x1) & (pc.field('bbox', 'xmax') > x0) & (pc.field('bbox', 'ymin') < y1) & (pc.field('bbox', 'ymax') > y0)
         if kind == 'seg': f = f & (pc.field('subtype') == 'road')
-        cols = ['id', 'geometry'] + (['class', 'connectors', 'access_restrictions'] if kind == 'seg' else [])
+        cols = ['id', 'geometry'] + (['class', 'connectors', 'access_restrictions', 'names'] if kind == 'seg' else [])
         pq.write_table(d.to_table(columns=cols, filter=f), path)
     return pq.read_table(path).to_pylist()
 
@@ -104,13 +104,13 @@ def build_graph(segs):
         adj[u].append((v, c, i)); adj[v].append((u, c, i))
     return edges, adj, STRtree([e[3] for e in edges])
 
-def reach(edges, adj, etree, start_geom):
+def reach(edges, adj, etree, start_geom, speeds=SPEEDS):
     """Linie sieci osiągalne w T s dla każdej prędkości; start od ściany budynku lub od punktu."""
     ei = int(etree.nearest(start_geom)); u, v, c, g = edges[ei]
     W, S = nearest_points(start_geom, g)
     d0 = W.distance(S); at = g.project(S); f = at / g.length
     k0 = g.length / c
-    bmax = max(SPEEDS.values()) * T
+    bmax = max(speeds.values()) * T
     dist = {}; heap = [(d0 + c * f, u), (d0 + c * (1 - f), v)]
     while heap:
         d, n = heapq.heappop(heap)
@@ -119,7 +119,7 @@ def reach(edges, adj, etree, start_geom):
         for m, w, _ in adj[n]:
             if m not in dist and d + w <= bmax: heapq.heappush(heap, (d + w, m))
     res = {}
-    for name, sp in SPEEDS.items():
+    for name, sp in speeds.items():
         B = sp * T
         exit_line = LineString([W, S]) if d0 > 0 else None
         lines = [exit_line if d0 <= B else substring(exit_line, 0, B)] if exit_line else []

@@ -10,7 +10,12 @@ const D='zasiegi/data/';
 const fm=(x,d=0)=>x==null||!isFinite(x)?'–':x.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ex=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const jf=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(u+': '+r.status);return r.json()});
-const S={lvl:'woj',pow:null,gm:null,sp:'sprawni',acc:new Set([0,1,2]),obj:null};
+const S={lvl:'woj',pow:null,gm:null,sp:'sprawni',acc:new Set([0,1,2]),obj:null,prop:false};
+const PROP={},PCOL='#e8590c';
+// propozycje nowych punktów (scripts/zasiegi/propozycje.py); null, gdy dla gminy ich nie policzono
+const loadProp=k=>PROP[k]!==undefined?Promise.resolve(PROP[k]):jf(D+`propozycje_${k}.json`).then(d=>PROP[k]=d,()=>PROP[k]=null);
+const propOpis=d=>`Liczone dla seniorów: ${fm(d.v,1)} m/s (${fm(d.v*3.6,1)} km/h), ${d.czas_s/60} min, ${fm(Math.round(d.v*d.czas_s))} m. Kandydaci: szkoły, przedszkola, urzędy, straż pożarna, przychodnie, szpitale, ośrodki pomocy społecznej, hale sportowe, domy kultury, biblioteki i kościoły z BDOT10k. Pominięte: budynki z punktem, bliżej niż ${d.min_odl_m} m po drogach od istniejącego punktu i odrzucone. Kolejność: każda następna propozycja obejmuje najwięcej budynków mieszkalnych, których nie obejmują punkty ani wcześniejsze propozycje.`;
+const propKoniec=d=>{const st=d.statystyka||{};return `Brak kolejnych budynków publicznych, które zwiększyłyby zasięg w gminie (kandydaci: ${st.kandydaci||0}; z punktem: ${st.z_punktem||0}; bliżej niż ${d.min_odl_m} m od punktu: ${st.za_blisko||0}; odrzucone: ${st.odrzucone||0}; bez nowych budynków w zasięgu: ${st.bez_zysku||0}).`};
 let M,GJ,PJ,WJ,PT,map,lyCh,lyBnd,lyCov,lyDet,lyPts,ready=null,gmLayer={};
 const COV={},OBJ={},covLoading={};
 const q=s=>document.querySelector(s);
@@ -72,6 +77,10 @@ function draw(fit){
   if(S.lvl=='pt'&&S.obj){const o=S.obj;
     [...SP].reverse().forEach(s=>L.geoJSON(o.z[s.k],{pane:'zdet',interactive:false,style:{color:s.c,weight:s.k==S.sp?1.2:.8,opacity:s.k==S.sp?1:.6,fillColor:s.c,fillOpacity:s.k==S.sp?.5:.12}}).addTo(lyDet));
     if(o.bud)L.geoJSON(o.bud,{pane:'zdet',interactive:false,style:{color:'#121212',weight:2,fillColor:'#fff',fillOpacity:.6}}).addTo(lyDet);}
+  if(S.lvl=='gm'&&S.prop&&PROP[S.gm]){const d=PROP[S.gm];
+    d.lista.forEach(x=>{L.geoJSON(x.z,{pane:'zdet',interactive:false,style:{color:PCOL,weight:1,fillColor:PCOL,fillOpacity:.35}}).addTo(lyDet);
+      L.geoJSON(x.bud,{pane:'zdet',interactive:false,style:{color:'#121212',weight:2,fillColor:PCOL,fillOpacity:.9}}).addTo(lyDet);
+      L.marker([x.lat,x.lon],{pane:'zbnd',icon:L.divIcon({className:'zpn',html:String(x.n),iconSize:[22,22]})}).bindTooltip(`${x.n}. ${ex(x.fs)}${x.ulica?', ul. '+ex(x.ulica):''}`).addTo(lyDet)})}
   if(fit){if(S.lvl=='pt'&&S.obj)map.fitBounds(L.geoJSON(S.obj.z.sprawni).getBounds(),{padding:[30,30],animate:false});else map.fitBounds(b.getBounds(),{padding:[10,10],animate:false})}
   detail(true);panel();
 }
@@ -117,8 +126,21 @@ function panel(){
   el.innerHTML=`<div class="zm">Budynki mieszkalne przy trasach ${M.czas_s/60}-minutowych · ${sp.n.toLowerCase()}</div>
   <div class="zbig">${fm(s.p,1)}%</div>
   <table><tr><td>Budynki mieszkalne w zasięgu</td><td>${fm(s.h)}</td></tr><tr><td>Budynki mieszkalne ogółem</td><td>${fm(s.t)}</td></tr><tr><td>Punkty (wg filtra dostępności)</td><td>${fm(np)}</td></tr></table>
-  ${rows}<div class="zm">${S.lvl=='gm'?'Kliknij punkt na mapie, żeby zobaczyć jego zasięg dla trzech grup.':'Kliknij gminę na mapie lub w tabeli.'}</div>`;
+  ${rows}<div class="zm">${S.lvl=='gm'?'Kliknij punkt na mapie, żeby zobaczyć jego zasięg dla trzech grup.':'Kliknij gminę na mapie lub w tabeli.'}</div>
+  ${S.lvl=='gm'?`<button class="btn sm zpb" id="zPropB" aria-pressed="${S.prop}">${S.prop?'Ukryj propozycje nowych punktów':'Pokaż propozycje nowych punktów'}</button><div id="zProp"></div>`:''}`;
+  if(S.lvl=='gm'){q('#zPropB').onclick=()=>{S.prop=!S.prop;if(S.prop&&S.sp!='seniorzy'){S.sp='seniorzy';q('#zSp').querySelector('[value=seniorzy]').checked=true}draw()};
+    if(S.prop)loadProp(S.gm).then(d=>{const el=q('#zProp');if(!el||S.lvl!='gm')return;if(!lyDet.getLayers().length&&d)draw();el.innerHTML=propHtml(d,true);
+      el.querySelectorAll('tr[data-n]').forEach(tr=>tr.onclick=()=>{const x=d.lista[+tr.dataset.n-1];map.fitBounds(L.geoJSON(x.z).getBounds(),{padding:[30,30],animate:false})})})}
   el.querySelectorAll('tr[data-k]').forEach(tr=>tr.onclick=()=>{S.gm=tr.dataset.k;S.pow=S.gm.slice(0,4);fillGm();S.gm=tr.dataset.k;S.lvl='gm';S.obj=null;ui();draw(true)});
 }
-return{show(){init().then(()=>{if(map){map.invalidateSize();}})}};
+function propHtml(d,tab){
+  if(!d)return `<p class="zm">Propozycje nowych punktów są na razie policzone tylko dla gmin pilotażu: Gliwice, Knurów, Cieszyn, Bobrowniki.</p>`;
+  const pc=v=>d.mieszkalne?fm(100*v/d.mieszkalne,1)+'%':'–';
+  return `${tab?'<h3 style="margin:12px 0 4px">Propozycje nowych punktów</h3>':''}<p class="zm" style="margin:0 0 6px">${propOpis(d)}</p>
+  <p style="margin:4px 0">Budynki mieszkalne w zasięgu seniorów: <b>${fm(d.przed)}</b> (${pc(d.przed)}) → po ${d.lista.length} propozycjach <b>${fm(d.po)}</b> (${pc(d.po)}) z ${fm(d.mieszkalne)}.</p>
+  ${d.lista.length?`<div class="${tab?'ztbl':'rsc'}"><table class="${tab?'':'rref'}"><thead><tr><th>Nr</th><th>Budynek (BDOT10k)</th><th>Ulica</th><th>Nowe b. mieszk.</th><th>Narastająco</th><th>Status</th></tr></thead><tbody>${d.lista.map(x=>`<tr data-n="${x.n}"><td>${x.n}</td><td>${ex(x.fs)}</td><td>${ex(x.ulica||'–')}</td><td>+${fm(x.nowe)}</td><td>${pc(x.po)}</td><td>propozycja</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${d.wyczerpane?`<p class="zm"><b>${propKoniec(d)}</b></p>`:''}
+  <p class="zm">Propozycje to budynki do sprawdzenia w terenie, a nie gotowe punkty: BDOT10k nie mówi o piwnicach, konstrukcji ani dostępności budynku. Stan na odczyt ${ex(d.date)}.</p>`;
+}
+return{loadProp,propHtml,propRows:d=>d?[['Nr','Budynek (BDOT10k)','Kategoria','Ulica','Szer.','Dług.','Id BDOT10k','Nowe budynki mieszkalne','Narastająco','Status'],...d.lista.map(x=>[x.n,x.fs,x.kat,x.ulica,x.lat,x.lon,x.id,x.nowe,x.po,'propozycja'])]:null,show(){init().then(()=>{if(map){map.invalidateSize();}})}};
 })();
