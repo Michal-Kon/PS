@@ -73,7 +73,13 @@ def bdot(powiat):
     shp = glob.glob(f'{CACHE}/bdot/*{powiat}__OT_BUBD_A.shp')
     if not shp:
         z = f'{CACHE}/bdot/{powiat}.zip'
-        urllib.request.urlretrieve(BDOT_URL.format(powiat), z)
+        for proba in range(5):  # serwer GUGiK bywa chwilowo niedostępny (także błędy DNS)
+            try:
+                urllib.request.urlretrieve(BDOT_URL.format(powiat), z); break
+            except OSError as e:
+                if proba == 4: raise
+                print(f'BDOT10k {powiat}: {e}; ponawiam za {30 * 2 ** proba} s', flush=True)
+                time.sleep(30 * 2 ** proba)
         with zipfile.ZipFile(z) as zf:
             for n in zf.namelist():
                 if 'OT_BUBD_A' in n: open(f'{CACHE}/bdot/{os.path.basename(n)}', 'wb').write(zf.read(n))
