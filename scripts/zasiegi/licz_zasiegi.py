@@ -72,6 +72,7 @@ def bdot(powiat):
         return pickle.load(open(pkl, 'rb'))
     shp = glob.glob(f'{CACHE}/bdot/*{powiat}__OT_BUBD_A.shp')
     if not shp:
+        os.makedirs(f'{CACHE}/bdot', exist_ok=True)  # w trybie „propozycje” katalogu jeszcze nie ma
         z = f'{CACHE}/bdot/{powiat}.zip'
         for proba in range(5):  # serwer GUGiK bywa chwilowo niedostępny (także błędy DNS)
             try:
