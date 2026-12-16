@@ -35,6 +35,9 @@ jobs:
           cp index.html _site/
           cp -r data _site/
           cp zasiegi.js _site/
+          # wersja skryptu w adresie: przeglądarka nie łączy nowego index.html ze starym zasiegi.js z pamięci podręcznej
+          v=$(git rev-parse --short HEAD); sed -i "s/zasiegi\.js?v=[0-9a-z]*/zasiegi.js?v=$v/" _site/index.html
+          grep -q "zasiegi.js?v=$v" _site/index.html
           cp -r zasiegi _site/
       - name: Dołącz dane zasięgów z wydania „zasiegi-dane”
         env:

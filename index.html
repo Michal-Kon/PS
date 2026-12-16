@@ -299,7 +299,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
-<script src="zasiegi.js"></script>
+<script src="zasiegi.js?v=24"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -525,7 +525,8 @@ function tabs(){
   $('#stUnit').innerHTML=`<option value="24">województwo śląskie</option><optgroup label="Powiaty">${pw.map(u=>`<option value="${u.kod}">${esc(u.name)}</option>`).join('')}</optgroup><optgroup label="Gminy">${gm.map(u=>`<option value="${u.kod}">${esc(u.name)}${units[u.parent].name!==u.name?' ('+esc(units[u.parent].name)+')':''}</option>`).join('')}</optgroup>`;
   $('#stUnit').onchange=e=>select(units[e.target.value]);
   rInit();
-  ZAS.link({unit:k=>units[k],pick:k=>{if(units[k]&&selected!==units[k])select(units[k],true)},
+  // stara wersja zasiegi.js z pamięci podręcznej przeglądarki nie może zablokować zakładek
+  if(typeof ZAS.link==='function')ZAS.link({unit:k=>units[k],pick:k=>{if(units[k]&&selected!==units[k])select(units[k],true)},
     at:(len,ll)=>{const u=Object.values(units).find(u=>u.kod.length===len&&u.f&&contains(u,ll.lng,ll.lat));return u?u.kod:null},
     limits:mapLimits,fitPopup:fitPopupOn});
   const V={map:['#view-map','#tab-map',''],zas:['#view-zas','#tab-zas','#zasiegi'],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty']};
