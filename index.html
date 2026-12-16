@@ -779,8 +779,9 @@ const BT={poza:[0,'Współrzędne poza województwem','Sprawdzić i poprawić ws
   wspolrzedne:[1,'Te same współrzędne','Czy to osobne obiekty? Jeśli tak, poprawić współrzędne.'],
   adres_dup:[1,'Powtórzony adres','Czy to duplikat, czy kilka miejsc w jednym budynku?'],
   przesuniecie:[1,'Przesunięcie ponad 500 m','Potwierdzić nowe położenie punktu.'],
-  usuniety:[2,'Punkt usunięty','Potwierdzić, że punkt przestał istnieć.'],
   gmina_bez:[2,'Gmina bez punktów','Ustalić, czy w gminie są obiekty, które powinny być w zbiorze.']};
+// punkty usunięte ze zbioru: tylko informacja, bez potwierdzania i poza liczbą problemów
+const usun=u=>(ERR.usuniete||[]).filter(x=>u.kod==='24'||inU(u,x.g)).sort((a,b)=>(b.ev||'').localeCompare(a.ev||'')||gName(a.g).localeCompare(gName(b.g),'pl')||a.a.localeCompare(b.a,'pl'));
 const VER=new Set(['wspolrzedne','adres_dup','przesuniecie','gmina_bez']);
 const SEV=['Błędy','Do weryfikacji','Braki'],SCOL=['#c0392b','#d68a00','#6b7785'];
 let ERR=null,rMode='stat';
@@ -792,7 +793,7 @@ function eData(){
   const H=ERR.hist.map(h=>{let c=[0,0,0];if(u.kod==='24'){for(const t in h.n)if(BT[t])c[BT[t][0]]+=h.n[t]}else for(const k in h.g||{})if(k.startsWith(u.kod))h.g[k].forEach((v,i)=>c[i]+=v);return c});
   const last=ERR.hist.at(-1),fixed=u.kod==='24'?last.poprawione:Object.entries(last.poprawione_g||{}).reduce((s,[k,v])=>k.startsWith(u.kod)?s+v:s,0);
   const nw=its.filter(x=>x.od===ERR.date&&x.t!=='przesuniecie'&&x.t!=='usuniety').length;
-  return{u,its,H,fixed:fixed??null,nw,cnt:[0,1,2].map(s=>its.filter(x=>x.s===s).length)};
+  return{u,its,H,fixed:fixed??null,nw,cnt:[0,1,2].map(s=>its.filter(x=>x.s===s).length),us:usun(u)};
 }
 function eRender(){
   const E=eData(),{u,its,H,cnt}=E,lv=rkind(u),prev=ERR.hist.length>1?ERR.hist.at(-2).date:null;
@@ -801,9 +802,10 @@ function eRender(){
   const pl=(n,a,b,c)=>`${fmt(n)} ${n===1?a:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?b:c}`;
   const S=[total?`${cap(u.name)}: ${pl(total,'problem','problemy','problemów')} w danych o punktach schronienia (błędy: ${fmt(cnt[0])}, do weryfikacji: ${fmt(cnt[1])}, braki: ${fmt(cnt[2])}).`:`${cap(u.name)}: nie wykryto problemów w danych o punktach schronienia.`];
   if(prev)S.push(`Od poprzedniego odczytu (${pd(prev)}): nowe ${E.nw}${E.fixed!=null?`, poprawione ${E.fixed}`:''}.`);
+  if(E.us.length)S.push(`Usunięte ze zbioru w ostatnich 90 dniach: ${pl(E.us.length,'punkt','punkty','punktów')} (informacyjnie, nie jest to problem).`);
   if(byT.length){const top=byT.slice().sort((a,b)=>b[1]-a[1])[0];S.push(`Najczęstszy problem: ${BT[top[0]][1].toLowerCase()} (${fmt(top[1])}).`)}
   if(!ERR.items.some(x=>x.t==='gmina_csv'||x.t==='poza'))S.push('Sprawdzenie zgodności gminy ze źródłem i punktów poza województwem zacznie działać od najbliższej cotygodniowej aktualizacji danych.');
-  const kp=[[SEV[0],cnt[0],'do poprawy w źródle'],[SEV[1],cnt[1],'mogą być poprawne'],[SEV[2],cnt[2],'gminy bez punktów, usunięte punkty'],
+  const kp=[[SEV[0],cnt[0],'do poprawy w źródle'],[SEV[1],cnt[1],'mogą być poprawne'],[SEV[2],cnt[2],'gminy bez punktów'],
     ['Nowe / poprawione',`+${E.nw} / −${E.fixed??'–'}`,prev?`od ${pd(prev)}`:'pierwszy odczyt']];
   const gl=lv==='gm'?[]:Object.values(units).filter(g=>g.kod.length===7&&inU(u,g.kod)).map(g=>{const c=[0,1,2].map(s=>its.filter(x=>x.g===g.kod&&x.s===s).length);return{g,c,t:c[0]+c[1]+c[2]}}).filter(r=>r.t).sort((a,b)=>b.t-a.t);
   const glShow=lv==='woj'?gl.slice(0,15):gl;
@@ -818,7 +820,7 @@ function eRender(){
   <div class="rkp">${kp.map(([a,b,c],i)=>`<div${i<3?` style="border-top:3px solid ${SCOL[i]}"`:''}><span>${a}</span><b>${typeof b==='number'?fmt(b):b}</b><small>${esc(c)}</small></div>`).join('')}</div>
   <section><h3>Problemy wg rodzaju</h3><table class="rref etab"><thead><tr><th>Rodzaj</th><th>Waga</th><th>Liczba</th><th>Co sprawdzić</th></tr></thead><tbody>${byT.map(([t,n])=>`<tr><td>${BT[t][1]}</td><td><span class="sev s${BT[t][0]}">${SEV[BT[t][0]]}</span></td><td>${fmt(n)}</td><td>${BT[t][2]}</td></tr>`).join('')||'<tr><td colspan="4">Nie wykryto problemów.</td></tr>'}</tbody></table></section>
   ${hi.size?`<section><h3>Mapa punktów z problemami</h3><div class="rlg"><span><b style="background:#c0392b"></b>punkt z problemem</span><span><b style="background:#b9c2cb"></b>pozostałe punkty</span></div>${rMap(u,hi)}</section>`:''}
-  <section class="pb"><h3>Liczba problemów w kolejnych odczytach</h3>${sevLeg}${svgArea([0,1,2].map(k=>H.map(c=>c[k])),labs,tip,SCOL)}<p class="rn">Usunięte punkty i przesunięcia są pokazywane przez ${90} dni od zdarzenia.</p></section>
+  <section class="pb"><h3>Liczba problemów w kolejnych odczytach</h3>${sevLeg}${svgArea([0,1,2].map(k=>H.map(c=>c[k])),labs,tip,SCOL)}<p class="rn">Przesunięcia są pokazywane przez ${90} dni od zdarzenia.</p></section>
   ${glShow.length>1?`<section><h3>${lv==='woj'?'15 gmin z największą liczbą problemów':'Problemy w gminach powiatu'}</h3><table class="rref"><thead><tr><th>Gmina</th>${SEV.map(s=>`<th>${s}</th>`).join('')}<th>Razem</th></tr></thead><tbody>${glShow.map(r=>`<tr><td>${esc(r.g.name)}</td>${r.c.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(r.t)}</b></td></tr>`).join('')}</tbody></table></section>`:''}
   <section class="pb"><h3>Lista do sprawdzenia (${fmt(rows.length)})</h3>
   ${rows.some(x=>VER.has(x.t))?`<div class="vbar noprint"><p>Pozycje, które sprawdziłeś i które są prawidłowe (np. kilka klatek pod jednym adresem), zaznacz w pierwszej kolumnie, wpisz uwagę i kliknij przycisk. Zaznaczenie jednego punktu obejmuje całą grupę (ten sam adres lub te same współrzędne). Błędów nie da się oznaczyć – trzeba je poprawić w źródle.</p>
@@ -827,6 +829,7 @@ function eRender(){
   <div class="rsc"><table id="eTab" class="etab"><thead><tr><th>Lp.</th><th>Identyfikator</th><th>Adres</th><th>Gmina</th><th>Problem</th><th>Co sprawdzić</th><th>Wykryto</th><th>Uwagi gminy</th></tr></thead><tbody>
   ${rows.map((x,i)=>`<tr data-s="${x.s}"${x.k?` data-g="${esc(x.t+'|'+x.k)}"`:''}><td>${VER.has(x.t)&&x.k?`<input type="checkbox" class="vck noprint" aria-label="Zaznacz do oznaczenia jako prawidłowe"> `:''}<span class="lp">${i+1}</span></td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td><span class="sev s${x.s}">${BT[x.t]?BT[x.t][1]:esc(x.t)}</span><br><small>${esc(x.d)}</small></td><td>${BT[x.t]?BT[x.t][2]:''}</td><td>${pd(x.od)}</td><td class="uw"></td></tr>`).join('')}</tbody></table></div></section>
   <footer class="rf">Źródło: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058). Problemy wykrywane automatycznie przy cotygodniowej aktualizacji; „Wykryto” to data pierwszego wykrycia. Kolumna „Uwagi gminy” do uzupełnienia.</footer>
+  ${usS(E.us)}
   ${zwS(u)}`;
   const flt=()=>{const on=[...document.querySelectorAll('.rflt input')].filter(c=>c.checked).map(c=>c.dataset.s);let n=0;document.querySelectorAll('#eTab tbody tr').forEach(tr=>{const v=on.includes(tr.dataset.s);tr.hidden=!v;if(v)tr.querySelector('.lp').textContent=++n})};
   document.querySelectorAll('.rflt input').forEach(c=>c.onchange=flt);
@@ -855,6 +858,13 @@ function vBind(rows){
     const lst=poz.map(p=>`- ${BT[p.t][1]}: ${p.opis} (${p.ids.length||'cała gmina'}${p.ids.length?' pkt':''})`).join('\n');
     openIssue(`Weryfikacja: ${poz.length} ${poz.length===1?'pozycja':'pozycji'} jako prawidłowe`,`Oznaczenie jako prawidłowe z raportu błędów.\n\nUwaga: ${note}\n\n${lst}`,{akcja:'dodaj',uwaga:note,pozycje:poz},$('#vMsg'));
   };
+}
+function usS(us){
+  if(!us.length)return '';
+  return `<section class="pb"><h3>Punkty usunięte ze zbioru (${fmt(us.length)})</h3>
+  <p class="rn">Punkty, których nie ma już w kolejnym pliku z dane.gov.pl. Usunięcie przyjmujemy za pewne – nie jest to błąd ani brak i nie wymaga potwierdzenia. Lista obejmuje ostatnie 90 dni.</p>
+  <div class="rsc"><table class="etab"><thead><tr><th>Lp.</th><th>Identyfikator</th><th>Adres</th><th>Gmina</th><th>Usunięto</th></tr></thead><tbody>
+  ${us.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td>${pd(x.ev||x.od)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 function zwS(u){
   const zw=(ERR.zw||[]).filter(x=>u.kod==='24'||inU(u,x.g));if(!zw.length)return '';
@@ -933,6 +943,7 @@ function eExcel(go){
   go(add=>{
     add([['Raport błędów i braków w danych'],[E.u.name],[`Stan danych: ${pd(ERR.date)}`],[],['Waga','Liczba'],...SEV.map((s,i)=>[s,E.cnt[i]]),[],['Rodzaj','Liczba','Co sprawdzić'],...Object.keys(BT).map(t=>[BT[t][1],E.its.filter(x=>x.t===t).length,BT[t][2]]).filter(r=>r[1])],'Podsumowanie',[34,10,60]);
     add([head,...rows.map(line)],'Do sprawdzenia',W);
+    if(E.us.length)add([['Lp.','Identyfikator','Adres','Gmina','Powiat','Usunięto','Szer. geogr.','Dług. geogr.'],...E.us.map((x,i)=>[i+1,x.id||'',x.a||'',gName(x.g),x.g?gName(x.g.slice(0,4)):'',pd(x.ev||x.od),x.ll?x.ll[0]:'',x.ll?x.ll[1]:''])],'Usunięte punkty',[5,19,38,18,20,11,10,10]);
     if(rkind(E.u)==='pow'){const gs=[...new Set(rows.map(x=>x.g).filter(Boolean))].sort((a,b)=>gName(a).localeCompare(gName(b),'pl'));
       gs.forEach(g=>add([head,...rows.filter(x=>x.g===g).map(line)],gName(g).replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31),W))}
   },'bledy-');
