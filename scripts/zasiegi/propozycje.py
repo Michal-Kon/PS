@@ -202,9 +202,10 @@ def main(kody):
         if not kody: return
     kody = kody or sorted(G)
     # budynki pobierane z góry, po kolei (tylko powiaty potrzebne dla wybranych gmin)
-    obszar = unary_union([Z.to_m(shape(G[k]['geometry'])) for k in kody]).buffer(Z.MARGIN)
+    # (bez łączenia gmin w jeden obszar: granice z PRG bywają niepoprawne topologicznie)
+    obszary = STRtree([Z.to_m(shape(G[k]['geometry'])).buffer(Z.MARGIN) for k in kody])
     for p in sorted(PW):
-        if Z.to_m(shape(PW[p]['geometry'])).intersects(obszar) and not os.path.exists(f'{Z.CACHE}/bdot/{p}_pelne.pkl'):
+        if len(obszary.query(Z.to_m(shape(PW[p]['geometry'])), predicate='intersects')) and not os.path.exists(f'{Z.CACHE}/bdot/{p}_pelne.pkl'):
             bdot_pelne(p)
     jobs = int(os.environ.get('ZASIEGI_JOBS', max(1, min(os.cpu_count(), 3))))
     with ProcessPoolExecutor(jobs, max_tasks_per_child=1) as ex:
