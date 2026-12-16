@@ -10,64 +10,102 @@ const D='zasiegi/data/';
 const fm=(x,d=0)=>x==null||!isFinite(x)?'–':x.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ex=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const jf=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(u+': '+r.status);return r.json()});
-const S={lvl:'woj',pow:null,gm:null,sp:'sprawni',acc:new Set([0,1,2]),obj:null,prop:false};
+const S={div:'pow',kod:'24',lvl:'woj',pow:null,gm:null,sp:'sprawni',acc:new Set([0,1,2]),obj:null,prop:false};
 const PROP={},PCOL='#e8590c';
 // propozycje nowych punktów (scripts/zasiegi/propozycje.py); null, gdy dla gminy ich nie policzono
 const loadProp=k=>PROP[k]!==undefined?Promise.resolve(PROP[k]):jf(D+`propozycje_${k}.json`).then(d=>PROP[k]=d,()=>PROP[k]=null);
-const propOpis=d=>`Liczone dla seniorów: ${fm(d.v,1)} m/s (${fm(d.v*3.6,1)} km/h), ${d.czas_s/60} min, ${fm(Math.round(d.v*d.czas_s))} m. Kandydaci: szkoły, przedszkola, urzędy, straż pożarna, przychodnie, szpitale, ośrodki pomocy społecznej, hale sportowe, domy kultury, biblioteki i kościoły z BDOT10k. Pominięte: budynki z punktem, bliżej niż ${d.min_odl_m} m po drogach od istniejącego punktu i odrzucone. Kolejność: każda następna propozycja obejmuje najwięcej budynków mieszkalnych, których nie obejmują punkty ani wcześniejsze propozycje.`;
+const propOpis=d=>`Liczone dla seniorów: ${fm(d.v,1)} m/s (${fm(d.v*3.6,1)} km/h), ${d.czas_s/60} min, ${fm(Math.round(d.v*d.czas_s))} m. Kandydaci: szkoły, przedszkola, urzędy, straż pożarna, przychodnie, szpitale, ośrodki pomocy społecznej, hale sportowe, domy kultury i biblioteki z BDOT10k. Pominięte: budynki z punktem, bliżej niż ${d.min_odl_m} m po drogach od istniejącego punktu i odrzucone. Kolejność: każda następna propozycja obejmuje najwięcej budynków mieszkalnych, których nie obejmują punkty ani wcześniejsze propozycje.`;
 const propKoniec=d=>{const st=d.statystyka||{};return `Brak kolejnych budynków publicznych, które zwiększyłyby zasięg w gminie (kandydaci: ${st.kandydaci||0}; z punktem: ${st.z_punktem||0}; bliżej niż ${d.min_odl_m} m od punktu: ${st.za_blisko||0}; odrzucone: ${st.odrzucone||0}; bez nowych budynków w zasięgu: ${st.bez_zysku||0}).`};
-let M,GJ,PJ,WJ,PT,map,lyCh,lyBnd,lyCov,lyDet,lyPts,ready=null,gmLayer={};
+let H=null; // łącze z główną aplikacją (index.html): jednostki, wspólny wybór, ograniczenie mapy, okienko
+let M,GJ,PJ,WJ,PT,map,home,tt,hl=null,lyCh,lyBnd,lyCov,lyDet,lyPts,ready=null,chL={},gmB={};
 const COV={},OBJ={},covLoading={};
 const q=s=>document.querySelector(s);
 const accC=i=>AC.find(a=>a.i==i).c,accN=i=>AC.find(a=>a.i==i).n;
 const mask=()=>[...S.acc].reduce((m,a)=>m|1<<a,0);
 const powN=k=>{const f=PJ.features.find(f=>f.properties.kod==k);return f?(f.properties.grodzki?f.properties.nazwa+' (miasto na prawach powiatu)':f.properties.nazwa):k};
 const gmF=k=>GJ.features.find(f=>f.properties.kod==k);
+const gmIn=k=>GJ.features.map(f=>f.properties.kod).filter(g=>g.startsWith(k)); // gminy jednostki (kody TERYT gmin zaczynają się od kodu powiatu i „24”)
+const LEN={woj:2,pow:4,gm:7};
+const uName=k=>k.length==2?'Województwo śląskie':k.length==4?powN(k):'Gmina '+gmF(k).properties.nazwa;
 function share(kody){let t=0,h=0;const m=mask();kody.forEach(k=>{const g=M.gminy[k];if(!g)return;t+=g.mieszkalne;g.w_zasiegu[S.sp].forEach((c,i)=>{if(i&m)h+=c})});return{t,h,p:t?100*h/t:null}}
 const zcol=p=>p==null?'transparent':ZRAMP[ZBR.findIndex(b=>p<b)<0?5:ZBR.findIndex(b=>p<b)];
-function init(){
+function init(kod){
   if(ready)return ready;
   q('#zMap').innerHTML='';
   ready=Promise.all([jf(D+'meta.json'),jf('data/gminy.json'),jf('data/powiaty.json'),jf('data/woj.json'),jf('data/points.json')]).then(([m,g,p,w,pts])=>{
     M=m;GJ=g;PJ=p;WJ=w;PT=pts.points;
-    map=L.map('zMap',{zoomSnap:.5});
+    map=L.map('zMap',{zoomSnap:.25,doubleClickZoom:false});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Overture Maps · BDOT10k GUGiK'}).addTo(map);
     map.createPane('zch').style.zIndex=405;map.createPane('zcov').style.zIndex=410;map.getPane('zcov').classList.add('zcov');
     map.createPane('zdet').style.zIndex=420;map.createPane('zbnd').style.zIndex=430;map.getPane('zbnd').style.pointerEvents='none';
     lyCh=L.layerGroup().addTo(map);lyBnd=L.layerGroup().addTo(map);lyCov=L.layerGroup().addTo(map);lyDet=L.layerGroup().addTo(map);
     lyPts=L.layerGroup().addTo(map);
     const cv=L.canvas({padding:.3});
-    // kartogram gmin (klik = widok gminy)
-    GJ.features.forEach(f=>{const k=f.properties.kod;gmLayer[k]=L.geoJSON(f,{pane:'zch',style:{weight:.6,color:'#8a96a3',fillOpacity:.75}})
-      .on('click',()=>{if(map.getZoom()<DETAIL){S.gm=k;S.pow=k.slice(0,4);S.obj=null;S.lvl='gm';ui();draw(true)}})
-      .bindTooltip(()=>{const s=share([k]);return `<b>${ex(f.properties.nazwa)}</b><br>${fm(s.p,1)}% budynków mieszkalnych w zasięgu<br><span style="opacity:.75">${fm(s.h)} z ${fm(s.t)} · ${M.gminy[k]?M.gminy[k].punkty:0} pkt</span>`},{sticky:true}).addTo(lyCh)});
-    PT.forEach(p=>{p.m=L.circleMarker([p[0],p[1]],{renderer:cv,radius:5,color:'#fff',weight:1.5,fillColor:accC(p[2]),fillOpacity:1})
+    GJ.features.forEach(f=>gmB[f.properties.kod]=L.geoJSON(f).getBounds());
+    home=H.limits(map,L.geoJSON(WJ).getBounds());
+    // Tak samo jak na Mapie: kliknięcie w tło – okienko z danymi jednostki i od razu jej karta po prawej;
+    // dwuklik – dodatkowo przybliżenie. Od przybliżenia DETAIL kliknięcia w tło nic nie robią, działają tylko punkty.
+    tt=L.popup({className:'tt',maxWidth:300,minWidth:250,autoPan:false});
+    map.on('zoomend moveend resize',()=>{if(map.hasLayer(tt))H.fitPopup(map,tt)});
+    map.on('popupclose',e=>{if(e.popup===tt)hilite(null)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')map.closePopup()});
+    let clickTimer=null;
+    map.on('click',e=>{
+      if(map.getZoom()>=DETAIL)return;
+      if(clickTimer){clearTimeout(clickTimer);clickTimer=null;return}
+      const ll=e.latlng;clickTimer=setTimeout(()=>{clickTimer=null;const k=unitAt(ll);if(!k){map.closePopup(tt);return}
+        tt.setLatLng(ll).setContent(tip(k));map.openPopup(tt);hilite(k);H.fitPopup(map,tt);go(k,false)},250);
+    });
+    map.on('dblclick',e=>{
+      if(clickTimer){clearTimeout(clickTimer);clickTimer=null}
+      if(map.getZoom()>=DETAIL)return;
+      const k=unitAt(e.latlng);if(!k)return;map.closePopup(tt);go(k,true);
+    });
+    PT.forEach(p=>{p.m=L.circleMarker([p[0],p[1]],{renderer:cv,radius:5,color:'#fff',weight:1.5,fillColor:accC(p[2]),fillOpacity:1,bubblingMouseEvents:false})
       .bindTooltip(()=>`${ex(p[4])}<br><span style="opacity:.75">${accN(p[2])}</span>`).on('click',()=>openPt(p))});
-    const pows=PJ.features.map(f=>f.properties.kod).sort((a,b)=>powN(a).localeCompare(powN(b),'pl'));
-    q('#zPow').innerHTML=pows.map(k=>`<option value="${k}">${ex(powN(k))}</option>`).join('');
-    S.pow=pows[0];fillGm();
+    // ta sama lista jednostek co „Jednostka” w Statystykach i „Zakres” w Raportach
+    q('#zUnit').innerHTML=document.querySelector('#stUnit').innerHTML;
+    q('#zUnit').onchange=e=>go(e.target.value,true);
+    q('#zDiv').onclick=e=>{const l=e.target.dataset.l;if(!l)return;S.div=l;map.closePopup(tt);chor();ui();detail();panel()};
     q('#zSp').innerHTML=SP.map(s=>{const v=M.predkosci[s.k];return `<label><input type="radio" name="zsp" value="${s.k}" ${s.k==S.sp?'checked':''}><span class="zsw" style="background:${s.c}"></span>${s.n}<span class="r">${fm(v,1)} m/s · ${fm(v*3.6,1)} km/h<br>${fm(Math.round(v*M.czas_s))} m w ${M.czas_s/60} min</span></label>`}).join('');
     q('#zSp').onchange=e=>{S.sp=e.target.value;draw()};
     q('#zAcc').innerHTML=AC.map(a=>`<label><input type="checkbox" value="${a.i}" checked><span class="dot" style="background:${a.c}"></span>${a.n}</label>`).join('');
     q('#zAcc').onchange=e=>{const i=+e.target.value;e.target.checked?S.acc.add(i):S.acc.delete(i);draw()};
-    q('#zLvl').onclick=e=>{const l=e.target.dataset.l;if(!l||e.target.disabled)return;if(l!='pt')S.obj=null;S.lvl=l;ui();draw(true)};
-    q('#zPow').onchange=e=>{S.pow=e.target.value;fillGm();S.obj=null;S.lvl='pow';ui();draw(true)};
-    q('#zGm').onchange=e=>{S.gm=e.target.value;S.obj=null;S.lvl='gm';ui();draw(true)};
     map.on('zoomend moveend',()=>detail());
     q('#zLeg').innerHTML=`<span>Udział budynków mieszkalnych w zasięgu:</span>${ZRAMP.map((c,i)=>`<span class="ramp"><i style="background:${c}"></i>${i==0?'<'+ZBR[0]:i==5?'≥'+ZBR[4]:ZBR[i-1]+'–'+ZBR[i]}%</span>`).join('')}<span>· od przybliżenia ${DETAIL} pasy zasięgów</span>`;
     q('#zNote').innerHTML=`Liczony jest sam marsz przez ${M.czas_s/60} minut, bez czasu reakcji. Start od ściany budynku z punktem, najbliższej drogi, chodnika lub ścieżki; punkt poza obrysem przypisany do budynku w promieniu 20 m, a gdy go brak, start od punktu. Dalej tylko po sieci: drogi, chodniki, ścieżki parkowe i osiedlowe (bez autostrad, dróg ekspresowych i dróg z zakazem wejścia), schody ×${fm(M.schody,1)}. Zasięg to pas ${M.pas_m} m z każdej strony osi drogi, przycięty do obrysów budynków; może wychodzić poza gminę, powiat i województwo. „Budynek mieszkalny w zasięgu” to budynek mieszkalny z BDOT10k w danej gminie, którego obrys styka się z pasem zasięgu (od dowolnego punktu, także z sąsiedniej gminy).<br>Źródła: sieć – ${ex(M.zrodla.siec)}; budynki – ${ex(M.zrodla.budynki)}. Zasięgi przeliczone dla punktów z odczytu ${typeof pd=='function'?pd(M.date):M.date}.`;
-    ui();draw(true);
+    chor();go(kod||'24',true,false);
   }).catch(e=>{q('#zMap').innerHTML=`<div class="zerr">Nie udało się wczytać danych zasięgów (${ex(e.message)}). Dane powstają w automacie „Zasięgi 5 minut”.</div>`;ready=null});
   return ready;
 }
-function fillGm(){const ks=GJ.features.map(f=>f.properties.kod).filter(k=>k.startsWith(S.pow)).sort((a,b)=>gmF(a).properties.nazwa.localeCompare(gmF(b).properties.nazwa,'pl'));
-  q('#zGm').innerHTML=ks.map(k=>`<option value="${k}">${ex(gmF(k).properties.nazwa)}</option>`).join('');S.gm=ks[0]}
-function ui(){
-  [...q('#zLvl').children].forEach(b=>{b.setAttribute('aria-pressed',b.dataset.l==S.lvl);if(b.dataset.l=='pt')b.disabled=!S.obj});
-  q('#zPow').hidden=S.lvl=='woj';q('#zGm').hidden=!(S.lvl=='gm'||S.lvl=='pt');
-  if(S.pow)q('#zPow').value=S.pow;if(S.gm)q('#zGm').value=S.gm;
+// wybór jednostki (kod TERYT: 24, powiat, gmina); fit – przybliż do niej; sync – ten sam wybór w Mapie, Statystykach i Raportach
+function go(kod,fit,sync=true){
+  S.kod=kod;S.obj=null;S.lvl=kod.length==2?'woj':kod.length==4?'pow':'gm';
+  S.pow=kod.length>=4?kod.slice(0,4):null;S.gm=kod.length==7?kod:null;
+  ui();draw(fit);
+  if(sync)H.pick(kod);
 }
-function scope(){const ks=GJ.features.map(f=>f.properties.kod);if(S.lvl=='woj')return ks;if(S.lvl=='pow')return ks.filter(k=>k.startsWith(S.pow));return[S.gm]}
+function ui(){
+  [...q('#zDiv').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.l==S.div));
+  q('#zUnit').value=S.kod;
+}
+// kartogram wg wybranego podziału (jak na Mapie): województwo, powiaty albo gminy
+function chor(){
+  lyCh.clearLayers();chL={};
+  const fs=S.div=='woj'?[{f:WJ,k:'24'}]:(S.div=='pow'?PJ:GJ).features.map(f=>({f,k:f.properties.kod}));
+  fs.forEach(({f,k})=>chL[k]=L.geoJSON(f,{pane:'zch',interactive:false,style:{weight:S.div=='gm'?.6:1.2,color:'#8a96a3',fillOpacity:.75}}).addTo(lyCh));
+}
+const unitAt=ll=>H.at(LEN[S.div],ll);
+function hilite(k){if(hl){hl.remove();hl=null}if(k)hl=L.geoJSON(k=='24'?WJ:k.length==4?PJ.features.find(f=>f.properties.kod==k):gmF(k),{pane:'zbnd',interactive:false,style:{color:'#f39200',weight:3.5,fill:false}}).addTo(map)}
+function tip(k){
+  const s=share(gmIn(k)),sp=SP.find(x=>x.k==S.sp),np=PT.filter(p=>p[3].startsWith(k)&&S.acc.has(p[2])).length;
+  const u=H.unit(k),par=k.length==7?powN(k.slice(0,4)):'';
+  return `<div class="th">${ex(u?u.name:uName(k))}</div><div class="tm">${ex(u?u.kind:'')}${par?' · '+ex(par):''}</div>
+  <div class="tk"><div><b class="o">${fm(s.p,1)}%</b><span>budynków mieszkalnych w zasięgu</span></div><div><b>${fm(np)}</b><span>punktów</span></div></div>
+  <div class="tm">${fm(s.h)} z ${fm(s.t)} budynków mieszkalnych · ${ex(sp.n.toLowerCase())} (${fm(M.predkosci[S.sp],1)} m/s)</div>
+  <div class="tm">Dwuklik: przybliż</div>`;
+}
+function scope(){if(S.lvl=='gm'||S.lvl=='pt')return[S.gm];return gmIn(S.kod)}
 function bnd(){if(S.lvl=='woj')return WJ;if(S.lvl=='pow')return PJ.features.find(f=>f.properties.kod==S.pow);return gmF(S.gm)}
 function draw(fit){
   lyBnd.clearLayers();
@@ -89,15 +127,16 @@ const isDarkZ=()=>{const t=document.documentElement.dataset.theme;return t?t==='
 function detail(force){
   if(!map)return;const z=map.getZoom(),vb=map.getBounds().pad(.2),on=z>=DETAIL||S.lvl=='gm';
   // kartogram: przy przybliżeniu tylko obrysy, żeby było widać podkład i pasy
-  const sc=new Set(scope()),fo=z>=11||S.lvl=='gm'||S.lvl=='pt'?0:1;
-  Object.entries(gmLayer).forEach(([k,l])=>{const s=share([k]);l.setStyle({fillColor:zcol(s.p),fillOpacity:fo*(sc.has(k)?.75:.25),opacity:sc.has(k)?1:.4})});
+  // jak na Mapie: wybór jednostki nie zmienia kartogramu, wybraną jednostkę wyróżnia obrys
+  const fo=z>=11?0:.75;
+  Object.entries(chL).forEach(([k,l])=>l.setStyle({fillColor:zcol(share(gmIn(k)).p),fillOpacity:fo}));
   q('#zMap').classList.toggle('zdetail',on);
   lyPts.clearLayers();
   if(z>=11.5)PT.forEach(p=>{if(S.acc.has(p[2])&&vb.contains(p.m.getLatLng())){const sel=S.obj&&S.obj.pts.some(x=>x[4]==p[5]);p.m.setStyle({radius:sel?7:5,color:sel?'#121212':'#fff',weight:sel?2:1.5});p.m.addTo(lyPts)}});
   lyCov.clearLayers();
   if(!on||S.lvl=='pt')return;
   const col=SP.find(s=>s.k==S.sp).c;
-  Object.entries(gmLayer).forEach(([k,l])=>{if(!vb.intersects(l.getBounds())||(z<DETAIL&&k!==S.gm))return;
+  Object.entries(gmB).forEach(([k,gb])=>{if(!vb.intersects(gb)||(z<DETAIL&&k!==S.gm))return;
     if(!COV[k]){if(!covLoading[k]&&M.gminy[k]&&M.gminy[k].obiekty)covLoading[k]=jf(D+`pokrycie_${k}.json`).then(d=>{COV[k]=d;detail()}).catch(()=>{});return}
     COV[k].features.filter(f=>f.properties.g==S.sp&&S.acc.has(f.properties.a)).forEach(f=>L.geoJSON(f,{pane:'zcov',interactive:false,style:{stroke:false,fillColor:col,fillOpacity:1}}).addTo(lyCov))});
 }
@@ -105,9 +144,10 @@ async function openPt(p){
   const k=p[3];
   try{if(!OBJ[k])OBJ[k]=await jf(D+`obiekty_${k}.json`)}catch(e){OBJ[k]=[]}
   const o=OBJ[k].find(o=>o.pts.some(x=>x[4]==p[5]));
-  S.gm=k;S.pow=k.slice(0,4);fillGm();S.gm=k;
-  if(!o){S.obj=null;S.lvl='gm';ui();draw(true);q('#zStats').innerHTML=`<b>${ex(p[4])}</b><div class="zm">Ten punkt doszedł po przeliczeniu zasięgów (odczyt ${ex(M.date)}) i nie ma jeszcze zasięgu.</div>`;return}
-  S.obj=o;S.lvl='pt';ui();draw(true);
+  map.closePopup(tt);
+  if(!o){go(k,true);q('#zStats').innerHTML=`<b>${ex(p[4])}</b><div class="zm">Ten punkt doszedł po przeliczeniu zasięgów (odczyt ${ex(M.date)}) i nie ma jeszcze zasięgu.</div>`;return}
+  S.kod=S.gm=k;S.pow=k.slice(0,4);S.obj=o;S.lvl='pt';ui();draw(true);
+  H.pick(k);
 }
 function panel(){
   const sp=SP.find(s=>s.k==S.sp),el=q('#zStats');
@@ -117,21 +157,26 @@ function panel(){
     <table><tr><td>Start</td><td>${o.start=='budynek'?'ściana budynku':'sam punkt (brak budynku w 20 m)'}</td></tr>
     <tr><td>Do najbliższej drogi lub ścieżki</td><td>${fm(o.wyj,1)} m</td></tr>
     ${SP.map(s=>`<tr><td style="color:${s.c}">${s.n}: długość tras w zasięgu</td><td>${fm(o.km[s.k],2)} km</td></tr>`).join('')}</table>
-    <div class="zm">${o.pts.length>1?`W tym budynku jest ${o.pts.length} punktów, mają jeden wspólny zasięg. `:''}Mocniejszy kolor: wybrana grupa; jaśniejsze: pozostałe.</div>`;return}
+    <div class="zm">${o.pts.length>1?`W tym budynku jest ${o.pts.length} punktów, mają jeden wspólny zasięg. `:''}Mocniejszy kolor: wybrana grupa; jaśniejsze: pozostałe.</div>
+    <div class="cmp"><a href="#" id="zBack">← ${ex(uName(S.gm))}</a></div>`;
+    q('#zBack').onclick=e=>{e.preventDefault();go(S.gm,true)};return}
   const ks=scope(),s=share(ks),np=PT.filter(p=>ks.includes(p[3])&&S.acc.has(p[2])).length;
-  q('#zH').textContent=S.lvl=='woj'?'Województwo śląskie':S.lvl=='pow'?powN(S.pow):'Gmina '+gmF(S.gm).properties.nazwa;
+  q('#zH').textContent=uName(S.kod);
   let rows='';
-  if(S.lvl!='gm'){const r=ks.map(k=>({k,n:gmF(k).properties.nazwa,...share([k])})).filter(x=>x.t).sort((a,b)=>b.p-a.p);
-    rows=`<div class="ztbl"><table><thead><tr><th>Gmina</th><th>W zasięgu</th></tr></thead><tbody>${r.map(x=>`<tr data-k="${x.k}"><td>${ex(x.n)}</td><td>${fm(x.p,1)}%</td></tr>`).join('')}</tbody></table></div>`}
+  if(S.lvl!='gm'){const byPow=S.lvl=='woj'&&S.div!='gm';
+    const r=(byPow?PJ.features.map(f=>f.properties.kod):ks).map(k=>({k,n:byPow?powN(k):gmF(k).properties.nazwa,...share(gmIn(k))})).filter(x=>x.t).sort((a,b)=>b.p-a.p);
+    rows=`<div class="ztbl"><table><thead><tr><th>${byPow?'Powiat':'Gmina'}</th><th>W zasięgu</th></tr></thead><tbody>${r.map(x=>`<tr data-k="${x.k}"><td>${ex(x.n)}</td><td>${fm(x.p,1)}%</td></tr>`).join('')}</tbody></table></div>`}
   el.innerHTML=`<div class="zm">Budynki mieszkalne przy trasach ${M.czas_s/60}-minutowych · ${sp.n.toLowerCase()}</div>
   <div class="zbig">${fm(s.p,1)}%</div>
   <table><tr><td>Budynki mieszkalne w zasięgu</td><td>${fm(s.h)}</td></tr><tr><td>Budynki mieszkalne ogółem</td><td>${fm(s.t)}</td></tr><tr><td>Punkty (wg filtra dostępności)</td><td>${fm(np)}</td></tr></table>
-  ${rows}<div class="zm">${S.lvl=='gm'?'Kliknij punkt na mapie, żeby zobaczyć jego zasięg dla trzech grup.':'Kliknij gminę na mapie lub w tabeli.'}</div>
+  ${rows}<div class="zm">${S.lvl=='gm'?'Kliknij punkt na mapie, żeby zobaczyć jego zasięg dla trzech grup.':'Kliknij jednostkę na mapie lub w tabeli.'}</div>
   ${S.lvl=='gm'?`<button class="btn sm zpb" id="zPropB" aria-pressed="${S.prop}">${S.prop?'Ukryj propozycje nowych punktów':'Pokaż propozycje nowych punktów'}</button><div id="zProp"></div>`:''}`;
   if(S.lvl=='gm'){q('#zPropB').onclick=()=>{S.prop=!S.prop;if(S.prop&&S.sp!='seniorzy'){S.sp='seniorzy';q('#zSp').querySelector('[value=seniorzy]').checked=true}draw()};
     if(S.prop)loadProp(S.gm).then(d=>{const el=q('#zProp');if(!el||S.lvl!='gm')return;if(!lyDet.getLayers().length&&d)draw();el.innerHTML=propHtml(d,true);
       el.querySelectorAll('tr[data-n]').forEach(tr=>tr.onclick=()=>{const x=d.lista[+tr.dataset.n-1];map.fitBounds(L.geoJSON(x.z).getBounds(),{padding:[30,30],animate:false})})})}
-  el.querySelectorAll('tr[data-k]').forEach(tr=>tr.onclick=()=>{S.gm=tr.dataset.k;S.pow=S.gm.slice(0,4);fillGm();S.gm=tr.dataset.k;S.lvl='gm';S.obj=null;ui();draw(true)});
+  if(S.lvl!='woj')el.insertAdjacentHTML('beforeend','<div class="cmp"><a href="#" id="zBack">← całe województwo</a></div>');
+  const bk=q('#zBack');if(bk)bk.onclick=e=>{e.preventDefault();map.closePopup(tt);go('24',true)};
+  el.querySelectorAll('tr[data-k]').forEach(tr=>tr.onclick=()=>{map.closePopup(tt);go(tr.dataset.k,true)});
 }
 function propHtml(d,tab){
   if(!d)return `<p class="zm">Propozycje nowych punktów są na razie policzone tylko dla gmin pilotażu: Gliwice, Knurów, Cieszyn, Bobrowniki.</p>`;
@@ -142,5 +187,7 @@ function propHtml(d,tab){
   ${d.wyczerpane?`<p class="zm"><b>${propKoniec(d)}</b></p>`:''}
   <p class="zm">Propozycje to budynki do sprawdzenia w terenie, a nie gotowe punkty: BDOT10k nie mówi o piwnicach, konstrukcji ani dostępności budynku. Stan na odczyt ${ex(d.date)}.</p>`;
 }
-return{loadProp,propHtml,propRows:d=>d?[['Nr','Budynek (BDOT10k)','Kategoria','Ulica','Szer.','Dług.','Id BDOT10k','Nowe budynki mieszkalne','Narastająco','Status'],...d.lista.map(x=>[x.n,x.fs,x.kat,x.ulica,x.lat,x.lon,x.id,x.nowe,x.po,'propozycja'])]:null,show(){init().then(()=>{if(map){map.invalidateSize();}})}};
+return{link:h=>H=h,loadProp,propHtml,propRows:d=>d?[['Nr','Budynek (BDOT10k)','Kategoria','Ulica','Szer.','Dług.','Id BDOT10k','Nowe budynki mieszkalne','Narastająco','Status'],...d.lista.map(x=>[x.n,x.fs,x.kat,x.ulica,x.lat,x.lon,x.id,x.nowe,x.po,'propozycja'])]:null,show(kod){const first=!ready;init(kod).then(()=>{if(!map)return;map.invalidateSize();
+  // ta sama jednostka co w pozostałych zakładkach (widok punktu zostaje, jeśli punkt leży w tej gminie)
+  if(!first&&kod&&kod!==S.kod){map.closePopup(tt);go(kod,true,false)}})}};
 })();

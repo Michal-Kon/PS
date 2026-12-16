@@ -176,7 +176,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 .zpn{background:#e8590c;color:#fff;border:2px solid #fff;border-radius:50%;font:600 12px/18px Inter,sans-serif;text-align:center;box-shadow:0 1px 3px #0006}
 .zpb{margin-top:12px}
 #zProp td,#zProp th,#rProp td,#rProp th{text-align:left}#zProp tbody tr{cursor:pointer}
-.zas .seg button:disabled{color:var(--mute);opacity:.5;cursor:default}
+.zun{font-size:14px;color:var(--mute)}
 .zerr{display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:var(--mute);font-size:14px}
 .zas h3{margin:0 0 8px}
 .zsp{display:flex;flex-direction:column;gap:6px}
@@ -224,7 +224,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 </div>
 <div class="mapwrap"><div id="map" aria-label="Mapa województwa śląskiego"></div><div id="load">Wczytywanie danych…</div></div>
 <div class="legend" id="legend"></div>
-<p class="hint">Kliknij gminę lub powiat, żeby zobaczyć podstawowe dane. Dwuklik przybliża mapę i pokazuje szczegóły po prawej. Przy dużym przybliżeniu klikać można tylko w punkty.</p>
+<p class="hint">Kliknij gminę lub powiat, żeby zobaczyć podstawowe dane w okienku i szczegóły po prawej. Dwuklik dodatkowo przybliża mapę. Przy dużym przybliżeniu klikać można tylko w punkty.</p>
 </section>
 
 <aside>
@@ -240,11 +240,12 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <main id="view-zas" class="zas" role="tabpanel" aria-labelledby="tab-zas" hidden>
 <section>
 <div class="bar">
-<div class="seg" id="zLvl" role="group" aria-label="Widok zasięgów"><button data-l="woj" aria-pressed="true">Województwo</button><button data-l="pow" aria-pressed="false">Powiat</button><button data-l="gm" aria-pressed="false">Gmina</button><button data-l="pt" aria-pressed="false" disabled>Punkt</button></div>
-<select id="zPow" aria-label="Powiat" hidden></select><select id="zGm" aria-label="Gmina" hidden></select>
+<div class="seg" id="zDiv" role="group" aria-label="Podział"><button data-l="woj" aria-pressed="false">Województwo</button><button data-l="pow" aria-pressed="true">Powiaty</button><button data-l="gm" aria-pressed="false">Gminy</button></div>
+<label class="zun">Zakres: <select id="zUnit" aria-label="Jednostka zasięgów"></select></label>
 </div>
 <div class="mapwrap"><div id="zMap"><div class="zerr">Wczytywanie zasięgów…</div></div></div>
 <div class="legend" id="zLeg"></div>
+<p class="hint">Kliknij gminę lub powiat, żeby zobaczyć udział budynków w zasięgu w okienku i szczegóły po prawej. Dwuklik dodatkowo przybliża mapę. Przy dużym przybliżeniu klikać można tylko w punkty: kliknięcie punktu pokazuje jego zasięg.</p>
 </section>
 <aside>
 <div class="card"><h3>Kto idzie</h3><div class="zsp" id="zSp"></div>
@@ -353,27 +354,31 @@ function breaks(){
 }
 let BR=[];
 function col(v){if(v==null)return '#ccc';let i=0;while(i<BR.length&&v>BR[i])i++;return RAMP[i]}
-function init(){
-  map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true,doubleClickZoom:false});
-  map.attributionControl.setPrefix('').addAttribution('Granice: PRG/GUGiK · Punkty: KG PSP');
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
-  wojLayer=L.geoJSON(W,{style:()=>({color:OUT(),weight:2.5,fill:false}),interactive:false}).addTo(map);
-  // mapa nie oddala się poza województwo i nie da się jej przesunąć daleko poza nie
-  const wb=wojLayer.getBounds();
-  const limit=()=>{map.setMinZoom(0);const z=map.getBoundsZoom(wb,false,L.point(20,20));map.setMinZoom(z);return z};
-  map.setMaxBounds(wb.pad(.15));map.options.maxBoundsViscosity=1;
-  home=()=>map.fitBounds(wb,{padding:[10,10]});
-  limit();home();
-  map.on('resize',()=>{if(map.getZoom()<limit())home()});
+// Wspólne dla map w zakładkach Mapa i Zasięgi: mapa nie oddala się poza województwo i nie da się jej
+// przesunąć daleko poza nie; przycisk pod +/− pokazuje całe województwo. Zwraca funkcję „pokaż województwo”.
+function mapLimits(m,wb){
+  const limit=()=>{m.setMinZoom(0);const z=m.getBoundsZoom(wb,false,L.point(20,20));m.setMinZoom(z);return z};
+  m.setMaxBounds(wb.pad(.15));m.options.maxBoundsViscosity=1;
+  const go=()=>m.fitBounds(wb,{padding:[10,10]});
+  limit();go();
+  m.on('resize',()=>{if(m.getZoom()<limit())go()});
   const Home=L.Control.extend({options:{position:'topleft'},onAdd(){
     const d=L.DomUtil.create('div','leaflet-bar');
     const a=L.DomUtil.create('a','home-btn',d);a.href='#';a.setAttribute('role','button');
     a.title='Pokaż całe województwo';a.setAttribute('aria-label',a.title);
     a.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>';
-    L.DomEvent.disableClickPropagation(a);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);home()});
+    L.DomEvent.disableClickPropagation(a);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);go()});
     return d}});
-  new Home().addTo(map);
-  // kliknięcie w tło: okienko z informacjami o jednostce; dwuklik: przybliżenie do jednostki i karta po prawej.
+  new Home().addTo(m);
+  return go;
+}
+function init(){
+  map=L.map('map',{preferCanvas:true,zoomSnap:.25,attributionControl:true,doubleClickZoom:false});
+  map.attributionControl.setPrefix('').addAttribution('Granice: PRG/GUGiK · Punkty: KG PSP');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  wojLayer=L.geoJSON(W,{style:()=>({color:OUT(),weight:2.5,fill:false}),interactive:false}).addTo(map);
+  home=mapLimits(map,wojLayer.getBounds());
+  // kliknięcie w tło: okienko z informacjami o jednostce i od razu jej karta po prawej; dwuklik: dodatkowo przybliżenie do jednostki.
   // Od poziomu ulic (STREET) kliknięcia w tło nic nie robią – działają tylko punkty.
   tt=L.popup({className:'tt',maxWidth:300,minWidth:250,autoPan:false});
   map.on('zoomend moveend resize',()=>{if(map.hasLayer(tt))fitPopup()});
@@ -382,7 +387,7 @@ function init(){
   map.on('click',e=>{
     if(map.getZoom()>=STREET)return;
     if(clickTimer){clearTimeout(clickTimer);clickTimer=null;return} // drugie kliknięcie dwukliku
-    const ll=e.latlng;clickTimer=setTimeout(()=>{clickTimer=null;openUnit(unitAt(ll),ll)},250);
+    const ll=e.latlng;clickTimer=setTimeout(()=>{clickTimer=null;const u=unitAt(ll);openUnit(u,ll);if(u)select(u,true)},250);
   });
   map.on('dblclick',e=>{
     if(clickTimer){clearTimeout(clickTimer);clickTimer=null}
@@ -466,16 +471,17 @@ function highlight(u){
 }
 function openUnit(u,ll){
   if(!u){map.closePopup(tt);return}
-  tt.setLatLng(ll).setContent(tip(u)+'<div class="tm">Dwuklik: przybliż i pokaż szczegóły</div>');
+  tt.setLatLng(ll).setContent(tip(u)+'<div class="tm">Dwuklik: przybliż</div>');
   map.openPopup(tt);highlight(u);fitPopup();
 }
 // Okienko zawsze w całości w obrębie mapy. Przesuwanie mapy (autoPan) nie działa, bo mapa
 // jest ograniczona do województwa, więc przy krawędzi okienko otwiera się pod kliknięciem
 // albo przesuwa w bok (wtedy bez „dzióbka”).
-function fitPopup(){
+function fitPopup(){fitPopupOn(map,tt)}
+function fitPopupOn(mp,tt){
   const c=tt.getElement();if(!c)return;
   tt.options.offset=L.point(0,7);tt.update();c.classList.remove('notip');
-  const m=map.getContainer().getBoundingClientRect(),r=c.getBoundingClientRect(),M=8;
+  const m=mp.getContainer().getBoundingClientRect(),r=c.getBoundingClientRect(),M=8;
   let dx=0,dy=0;
   if(r.top<m.top+M)dy=Math.min(r.height+24,m.bottom-M-r.bottom);  // pod kliknięciem, ale nie poza dół mapy
   if(r.top+dy<m.top+M)dy=m.top+M-r.top;
@@ -519,13 +525,16 @@ function tabs(){
   $('#stUnit').innerHTML=`<option value="24">województwo śląskie</option><optgroup label="Powiaty">${pw.map(u=>`<option value="${u.kod}">${esc(u.name)}</option>`).join('')}</optgroup><optgroup label="Gminy">${gm.map(u=>`<option value="${u.kod}">${esc(u.name)}${units[u.parent].name!==u.name?' ('+esc(units[u.parent].name)+')':''}</option>`).join('')}</optgroup>`;
   $('#stUnit').onchange=e=>select(units[e.target.value]);
   rInit();
+  ZAS.link({unit:k=>units[k],pick:k=>{if(units[k]&&selected!==units[k])select(units[k],true)},
+    at:(len,ll)=>{const u=Object.values(units).find(u=>u.kod.length===len&&u.f&&contains(u,ll.lng,ll.lat));return u?u.kod:null},
+    limits:mapLimits,fitPopup:fitPopupOn});
   const V={map:['#view-map','#tab-map',''],zas:['#view-zas','#tab-zas','#zasiegi'],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty']};
   const show=v=>{const was=statsOn;statsOn=v==='stats';
     for(const k in V){$(V[k][0]).hidden=k!==v;$(V[k][1]).setAttribute('aria-selected',k===v)}
     document.body.classList.toggle('rep-on',v==='rep');
     if(v==='stats')stats();
     else if(v==='cmp')cmpView();
-    else if(v==='zas')ZAS.show();
+    else if(v==='zas')ZAS.show(selected?selected.kod:'24');
     else if(v==='rep'){if(selected)RP.kod=selected.kod;rShow()}
     else{map.invalidateSize();if(selected&&selected.kod!=='24')map.fitBounds(L.geoJSON(selected.f).getBounds(),{maxZoom:12,padding:[20,20]});else home()}
     const hh=v==='rep'&&rMode==='err'?'#bledy':V[v][2];if(location.hash!==hh)history.replaceState(null,'',hh||location.pathname)};

@@ -3,7 +3,7 @@ zwiększyłyby liczbę budynków mieszkalnych w 5-minutowym zasięgu seniorów.
 
 Zasady (uzgodnione z KW PSP):
 - kandydaci: szkoły, przedszkola, urzędy, straż pożarna, przychodnie, szpitale,
-  ośrodki pomocy społecznej, hale sportowe, domy kultury, biblioteki, kościoły;
+  ośrodki pomocy społecznej, hale sportowe, domy kultury, biblioteki (bez kościołów);
 - pomijani: budynki z punktem, budynki bliżej niż 200 m po drogach od istniejącego punktu
   i budynki odrzucone w data/propozycje_odrzucone.json;
 - wybór zachłanny: najpierw budynek obejmujący najwięcej budynków mieszkalnych spoza obecnego
@@ -33,7 +33,7 @@ KAT = {'szkoła podstawowa': 'szkoła', 'szkoła ponadpodstawowa': 'szkoła', 's
        'placówka ochrony zdrowia': 'przychodnia', 'szpital': 'szpital',
        'ośrodek pomocy społecznej': 'ośrodek pomocy społecznej',
        'hala sportowa': 'hala sportowa', 'sala gimnastyczna': 'hala sportowa',
-       'dom kultury': 'dom kultury', 'biblioteka': 'biblioteka', 'kościół': 'kościół',
+       'dom kultury': 'dom kultury', 'biblioteka': 'biblioteka',
        'starostwo powiatowe': 'urząd'}
 
 def kategoria(fs):
