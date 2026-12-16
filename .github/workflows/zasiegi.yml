@@ -1,7 +1,15 @@
-# Przelicza 5-minutowe zasięgi dojścia pieszego do punktów schronienia
-# (scripts/zasiegi/licz_zasiegi.py) dla całego województwa i publikuje je
-# jako plik zasiegi-data.zip w wydaniu „zasiegi-dane”. Dane są duże, więc
-# nie trafiają do historii repozytorium; publikacja strony pobiera je z wydania.
+# Zasięgi 5 minut i propozycje nowych punktów.
+#
+# Tryby:
+#  - pelne: przelicza zasięgi całego województwa (scripts/zasiegi/licz_zasiegi.py,
+#    około 1,5 h), potem propozycje. Tylko we wtorek po aktualizacji punktów
+#    albo ręcznie („Run workflow” → tryb „pelne”).
+#  - propozycje: bierze zasięgi z ostatniego wydania i liczy tylko propozycje
+#    (kilka minut). Po zmianie skryptów zasięgów lub listy odrzuconych na main
+#    i ręcznie (domyślny tryb przycisku).
+#  - test (pull request): próba na Knurowie, bez publikacji.
+# Wynik trafia do pliku zasiegi-data.zip w wydaniu „zasiegi-dane”; dane są duże,
+# więc nie ma ich w historii repozytorium. Publikacja strony pobiera je z wydania.
 name: Zasięgi 5 minut
 
 on:
@@ -10,15 +18,27 @@ on:
     - cron: "0 10 * * 2"
       timezone: "Europe/Warsaw"
   workflow_dispatch:
+    inputs:
+      tryb:
+        description: "propozycje – tylko propozycje (kilka minut); pelne – zasięgi całego województwa i propozycje (ok. 1,5 h)"
+        type: choice
+        options: [propozycje, pelne]
+        default: propozycje
   push:
     branches: [main]
-    paths: ["scripts/zasiegi/**", ".github/workflows/zasiegi.yml"]
+    paths: ["scripts/zasiegi/**", "data/propozycje_odrzucone.json"]
   pull_request:
     paths: ["scripts/zasiegi/**", ".github/workflows/zasiegi.yml"]
 
 concurrency:
   group: zasiegi
   cancel-in-progress: false
+
+env:
+  TRYB: ${{ github.event_name == 'schedule' && 'pelne' || github.event_name == 'pull_request' && 'test' || github.event_name == 'workflow_dispatch' && inputs.tryb || 'propozycje' }}
+  PILOT: "2466011 2405011 2403011 2401042"
+  ZASIEGI_OUT: ${{ github.workspace }}/../zasiegi_out
+  ZASIEGI_CACHE: ${{ github.workspace }}/../zasiegi_cache
 
 jobs:
   licz:
@@ -34,29 +54,34 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install shapely pyproj pyarrow pyshp numpy
+      - name: Zasięgi z ostatniego wydania (tryb propozycje)
+        if: env.TRYB == 'propozycje'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download zasiegi-dane -p zasiegi-data.zip -D "$RUNNER_TEMP"
+          mkdir -p "$ZASIEGI_OUT" && unzip -q -o "$RUNNER_TEMP/zasiegi-data.zip" -d "$ZASIEGI_OUT"
       - name: Przelicz zasięgi
-        env:
-          ZASIEGI_OUT: ${{ runner.temp }}/zasiegi
-          ZASIEGI_CACHE: ${{ runner.temp }}/cache
-        # w PR tylko próba na jednej gminie (Knurów), bez publikacji
-        run: python scripts/zasiegi/licz_zasiegi.py ${{ github.event_name == 'pull_request' && '2405011' || '' }}
+        if: env.TRYB != 'propozycje'
+        # w PR tylko próba na jednej gminie (Knurów)
+        run: python scripts/zasiegi/licz_zasiegi.py ${{ env.TRYB == 'test' && '2405011' || '' }}
       - name: Propozycje nowych punktów (pilotaż – 4 gminy)
-        env:
-          ZASIEGI_OUT: ${{ runner.temp }}/zasiegi
-          ZASIEGI_CACHE: ${{ runner.temp }}/cache
-        run: python scripts/zasiegi/propozycje.py ${{ github.event_name == 'pull_request' && '2405011' || '2466011 2405011 2403011 2401042' }}
+        run: python scripts/zasiegi/propozycje.py ${{ env.TRYB == 'test' && '2405011' || env.PILOT }}
       - name: Spakuj dane
-        if: github.event_name != 'pull_request'
-        run: (cd "$RUNNER_TEMP/zasiegi" && zip -q -9 "$RUNNER_TEMP/zasiegi-data.zip" *.json)
+        if: env.TRYB != 'test'
+        run: |
+          rm -f "$RUNNER_TEMP/zasiegi-data.zip"
+          (cd "$ZASIEGI_OUT" && zip -q -9 "$RUNNER_TEMP/zasiegi-data.zip" *.json)
       # kopia na wypadek błędu publikacji: można ją opublikować bez ponownego liczenia
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: env.TRYB != 'test'
         with:
           name: zasiegi-data
           path: ${{ runner.temp }}/zasiegi-data.zip
           retention-days: 7
       - name: Opublikuj dane w wydaniu „zasiegi-dane”
-        if: github.event_name != 'pull_request'
+        if: env.TRYB != 'test'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
