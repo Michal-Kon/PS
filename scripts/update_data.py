@@ -128,7 +128,11 @@ EVENT_DAYS = 90         # jak długo pokazujemy zdarzenia (przesunięcia, usuni�
 EVENT_TYPES = {"przesuniecie", "usuniety"}
 # 0 – błąd, 1 – do weryfikacji, 2 – brak
 SEVERITY = {"poza": 0, "adres_brak": 0, "adres_niepelny": 0, "gmina_csv": 0,
-            "wspolrzedne": 1, "adres_dup": 1, "przesuniecie": 1, "usuniety": 2, "gmina_bez": 2}
+            "wspolrzedne": 1, "adres_dup": 1, "przesuniecie": 1, "gmina_bez": 2}
+# Punkt, który zniknął z kolejnego pliku dane.gov.pl, przyjmujemy za usunięty:
+# nie jest problemem (nie liczy się do błędów ani braków) i nie wymaga potwierdzenia.
+# Raport pokazuje go tylko informacyjnie, w osobnej liście „usuniete” w bledy.json.
+INFO_TYPES = {"usuniety"}
 
 
 def norm_name(s):
@@ -293,6 +297,8 @@ def issue_key(x):
 def save_issues(items, date, verified=()):
     """Zapisuje data/bledy.json: bieżące problemy z datą pierwszego wykrycia
     oraz historię liczby problemów (także nowe i poprawione od poprzedniego odczytu)."""
+    removed = [x for x in items if x["t"] in INFO_TYPES]
+    items = [x for x in items if x["t"] not in INFO_TYPES]
     old = load("bledy.json", {"items": [], "hist": []})
     hist = [h for h in old.get("hist", []) if h["date"] < date]
     # problemy poprzedniego odczytu (bez zdarzeń): klucz -> TERYT gminy
@@ -302,11 +308,11 @@ def save_issues(items, date, verified=()):
         prev = {issue_key(x): x["g"] for x in old.get("items", []) if x["t"] not in EVENT_TYPES}
     else:
         prev = None
-    first = {issue_key(x): x.get("od") for x in old.get("items", []) + old.get("zw", [])}
-    for x in list(items) + list(verified):
+    first = {issue_key(x): x.get("od") for x in old.get("items", []) + old.get("zw", []) + old.get("usuniete", [])}
+    for x in list(items) + list(verified) + removed:
         x["od"] = first.get(issue_key(x)) or x.get("ev") or date
     n, g = count_issues(items)
-    h = {"date": date, "n": n, "g": g}
+    h = {"date": date, "n": n, "g": g, "usuniete": len(removed)}
     if prev is not None:
         keys = {issue_key(x) for x in items if x["t"] not in EVENT_TYPES}
         fixed = set(prev) - keys
@@ -317,7 +323,8 @@ def save_issues(items, date, verified=()):
                 pg[prev[k]] = pg.get(prev[k], 0) + 1
         h["poprawione_g"] = pg
     hist.append(h)
-    save("bledy.json", {"date": date, "prev": prev, "items": items, "zw": list(verified), "hist": hist})
+    save("bledy.json", {"date": date, "prev": prev, "items": items, "zw": list(verified),
+                        "usuniete": removed, "hist": hist})
     return n
 
 
