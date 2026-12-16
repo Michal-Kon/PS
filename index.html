@@ -173,6 +173,9 @@ tbody tr{cursor:pointer}
 table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right}table.cpos tbody tr{cursor:default}
 #zMap{height:min(72vh,720px);min-height:420px;border:1px solid var(--line);border-radius:10px;background:var(--map)}
 .zcov{opacity:.42}
+.zpn{background:#e8590c;color:#fff;border:2px solid #fff;border-radius:50%;font:600 12px/18px Inter,sans-serif;text-align:center;box-shadow:0 1px 3px #0006}
+.zpb{margin-top:12px}
+#zProp td,#zProp th,#rProp td,#rProp th{text-align:left}#zProp tbody tr{cursor:pointer}
 .zas .seg button:disabled{color:var(--mute);opacity:.5;cursor:default}
 .zerr{display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:var(--mute);font-size:14px}
 .zas h3{margin:0 0 8px}
@@ -704,9 +707,11 @@ function rRender(){
   <p class="rn">Ranking według liczby punktów na 10 tys. mieszkańców na ${pd(d1)} (1 = najwyższy wskaźnik). Przy równych wartościach podany jest przedział miejsc.</p></section>
   ${mov.length?`<section><h3>Gminy z największą zmianą liczby punktów</h3><div class="r2">${mt(mov[0],'up','Największy przyrost')}${mt(mov[1],'down','Największy spadek')}</div></section>`:''}
   <section><h3>Dane szczegółowe</h3><div class="rsc"><table id="rTab"><thead><tr>${['Odczyt','Punkty',...ACC,'Na 10 tys.','Nowe','Usunięte','Zmienione'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(typeof v==='number'?fmt(v):v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+  ${lv==='gm'?'<section class="pb" id="rProp"><h3>Propozycje nowych punktów</h3><p class="rn">Wczytywanie…</p></section>':''}
   <section class="rband noprint"><div><b>Raport błędów i braków</b><br><span>Lista punktów do sprawdzenia w jednostce: ${esc(u.name)} (stan bieżący).</span></div><button class="btn" id="rToErr">Pokaż raport błędów</button></section>
   <footer class="rf">Źródła: punkty schronienia – KG PSP (dane.gov.pl, zbiór 28058), odczyty od ${pd(HIST[0].date)}; granice – PRG GUGiK; ludność – GUS, 1.01.2024${lv==='woj'?' (Polska: 37 636 508)':''}. Gmina punktu ustalana na podstawie współrzędnych.</footer>`;
   R.rows=rows;RP.last=R;
+  if(lv==='gm')ZAS.loadProp(u.kod).then(d=>{R.prop=d;const el=$('#rProp');if(el&&RP.last===R)el.innerHTML='<h3>Propozycje nowych punktów</h3>'+ZAS.propHtml(d,false)});
   $('#rToErr').onclick=()=>{rMode='err';rModeUI();rShow();scrollTo(0,0)};
 }
 function rPeriodUI(){
@@ -745,6 +750,7 @@ function rExcel(){
   withXlsx(add=>{
     add([['Raport punktów schronienia'],[R.u.name],[`Okres: ${pd(R.d0)} – ${pd(R.d1)}`],[],...R.S.map(s=>[s]),[],['Wskaźnik','Wartość'],...R.refs],'Podsumowanie',[60,22]);
     add([['Odczyt','Punkty',...ACC,'Na 10 tys.','Nowe','Usunięte','Zmienione'],...R.H.map((h,i)=>[pd(h.date),R.ns[i],...R.acc[i],+(R.p10[i].toFixed(2)),...(i?R.chs[i-1]:['','',''])])],'Dane w czasie',[12,9,13,12,18,11,8,10,11]);
+    if(R.lv==='gm'&&R.prop)add(ZAS.propRows(R.prop),'Propozycje punktów',[5,28,22,26,10,10,40,12,12,12]);
     if(R.lv!=='gm'){const gs=gIn(R.u).map(g=>{const a=accAt(R.he,g),n=a[0]+a[1]+a[2];return[g.name,g.kind,g.pop,n,...a,g.pop?+(n/g.pop*1e4).toFixed(2):0,n-nAtK(R.H[0],g.kod)]}).sort((x,y)=>x[0].localeCompare(y[0],'pl'));
       add([['Gmina','Rodzaj','Ludność','Punkty',...ACC,'Na 10 tys.',`Zmiana od ${pd(R.d0)}`],...gs],'Gminy',[24,22,10,8,12,11,17,10,16])}
   },'raport-'+rFile(R.u,R.he.date),'#rTab');
