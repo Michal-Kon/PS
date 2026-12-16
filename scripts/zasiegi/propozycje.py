@@ -196,6 +196,7 @@ def zmienione(G):
 
 def main(kody):
     G, PW, *_ = Z.load_static()
+    os.makedirs(f'{Z.CACHE}/bdot', exist_ok=True); os.makedirs(Z.OUT, exist_ok=True)
     if kody == ['--zmienione']:
         kody = zmienione(G); print('gminy ze zmianą w rejestrze odrzuceń:', ' '.join(kody) or 'brak', flush=True)
         if not kody: return
