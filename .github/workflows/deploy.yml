@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,10 +34,15 @@ jobs:
           mkdir _site
           cp index.html _site/
           cp -r data _site/
-          cp zasiegi.js _site/
-          # wersja skryptu w adresie: przeglądarka nie łączy nowego index.html ze starym zasiegi.js z pamięci podręcznej
-          v=$(git rev-parse --short HEAD); sed -i "s/zasiegi\.js?v=[0-9a-z]*/zasiegi.js?v=$v/" _site/index.html
-          grep -q "zasiegi.js?v=$v" _site/index.html
+          cp zasiegi.js podklad.js _site/
+          # wersja skryptów w adresie: przeglądarka nie łączy nowego index.html ze starymi skryptami z pamięci podręcznej
+          v=$(git rev-parse --short HEAD)
+          for f in zasiegi podklad; do
+            sed -i "s/$f\.js?v=[0-9a-z]*/$f.js?v=$v/" _site/index.html
+            grep -q "$f.js?v=$v" _site/index.html
+          done
+          # każdy lokalny skrypt z index.html musi być w _site (inaczej strona się nie uruchomi)
+          for s in $(grep -oE 'src="[a-z0-9_./-]+\.js' index.html | sed 's/src="//'); do test -f "_site/$s" || { echo "::error::Brak $s w _site"; exit 1; }; done
           cp -r zasiegi _site/
       - name: Dołącz dane zasięgów z wydania „zasiegi-dane”
         env:
@@ -52,5 +57,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+      # GitHub czasem nie widzi jeszcze przesłanej paczki („Fetching artifact metadata failed”),
+      # więc przy niepowodzeniu publikacja jest ponawiana po minucie.
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
