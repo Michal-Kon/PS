@@ -1,4 +1,4 @@
-# Publikuje stronę (index.html, zasiegi.js, data/, zasiegi/) na GitHub Pages.
+# Publikuje stronę (wszystkie pliki z katalogu głównego oprócz scripts/ i README.md) na GitHub Pages.
 # Dane zasięgów pobiera z wydania „zasiegi-dane” (tworzy je workflow zasiegi.yml).
 # Uruchamia się po każdej zmianie na gałęzi main, ręcznie
 # albo z workflow aktualizacji danych.
@@ -32,18 +32,21 @@ jobs:
       - name: Przygotuj pliki strony
         run: |
           mkdir _site
-          cp index.html _site/
-          cp -r data _site/
-          cp zasiegi.js podklad.js _site/
+          # kopiuje wszystko z katalogu głównego oprócz plików roboczych, żeby nowy plik
+          # lub katalog strony (np. informacje/) nie został pominięty przy publikacji
+          for f in *; do
+            case "$f" in scripts|README.md|_site) ;; *) cp -r "$f" _site/ ;; esac
+          done
           # wersja skryptów w adresie: przeglądarka nie łączy nowego index.html ze starymi skryptami z pamięci podręcznej
           v=$(git rev-parse --short HEAD)
           for f in zasiegi podklad; do
             sed -i "s/$f\.js?v=[0-9a-z]*/$f.js?v=$v/" _site/index.html
             grep -q "$f.js?v=$v" _site/index.html
           done
-          # każdy lokalny skrypt z index.html musi być w _site (inaczej strona się nie uruchomi)
-          for s in $(grep -oE 'src="[a-z0-9_./-]+\.js' index.html | sed 's/src="//'); do test -f "_site/$s" || { echo "::error::Brak $s w _site"; exit 1; }; done
-          cp -r zasiegi _site/
+          # każdy lokalny plik, do którego odwołuje się index.html (skrypty, obrazki, PDF, dane), musi być w _site
+          for s in $(grep -oE '(src|href)="[^"#:${}]+"' index.html | sed -E 's/^(src|href)="//;s/"$//;s/\?.*//' | sort -u); do
+            test -f "_site/$s" || { echo "::error::Brak $s w _site"; exit 1; }
+          done
       - name: Dołącz dane zasięgów z wydania „zasiegi-dane”
         env:
           GH_TOKEN: ${{ github.token }}
