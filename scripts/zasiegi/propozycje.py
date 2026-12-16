@@ -9,8 +9,14 @@ Zasady (uzgodnione z KW PSP):
 - wybór zachłanny: najpierw budynek obejmujący najwięcej budynków mieszkalnych spoza obecnego
   zasięgu, potem kolejny z uwzględnieniem poprzednich; do 10 propozycji, dopóki zysk > 0.
 
+- statusy: „propozycja” (lista), „odrzucona” (rejestr data/propozycje_odrzucone.json, zapisywany
+  z aplikacji przez scripts/propozycje_rejestr.py) i „zaakceptowana”: gdy w budynku z wcześniejszej
+  propozycji pojawi się punkt w danych z dane.gov.pl, propozycja przechodzi do listy „zaakceptowane”
+  i zostaje tam na stałe (historia z poprzednich wyników w $ZASIEGI_PREV).
+
 Wymaga wyników licz_zasiegi.py (pokrycie_*.json) w $ZASIEGI_OUT.
 Użycie: python3 scripts/zasiegi/propozycje.py [TERYT gminy ...]  (bez argumentów: całe województwo)
+        python3 scripts/zasiegi/propozycje.py --zmienione  (gminy, w których zmienił się rejestr odrzuceń)
 """
 import glob, heapq, json, os, pickle, sys, time
 from collections import defaultdict
@@ -27,6 +33,7 @@ GRUPA = 'seniorzy'
 LIMIT = 10
 MIN_ODL = 200  # m po drogach od istniejącego punktu
 ODRZUCONE = os.path.join(Z.ROOT, 'data', 'propozycje_odrzucone.json')
+PREV = os.environ.get('ZASIEGI_PREV') or Z.OUT  # poprzednie propozycje_*.json (do statusu „zaakceptowana”)
 # funkcja szczegółowa budynku w BDOT10k (FSBUD) -> kategoria kandydata
 KAT = {'szkoła podstawowa': 'szkoła', 'szkoła ponadpodstawowa': 'szkoła', 'szkoła wyższa': 'szkoła',
        'przedszkole': 'przedszkole', 'straż pożarna': 'straż pożarna',
@@ -128,7 +135,18 @@ def licz_gmine(kod):
     covered = set(int(i) for i in bt.query(COV, predicate='intersects')) if COV is not None else set()
     unc = set(i for i in res if i not in covered)
     przed = len(res) - len(unc)
-    odrz = {o['id'] for o in json.load(open(ODRZUCONE))} if os.path.exists(ODRZUCONE) else set()
+    rej = odrzucone()
+    odrz = {o['id'] for o in rej}
+    # historia: poprzednie propozycje i propozycje już zaakceptowane
+    pp = f'{PREV}/propozycje_{kod}.json'
+    prev = json.load(open(pp)) if os.path.exists(pp) else {}
+    od = {x['id']: x.get('od', prev.get('date')) for x in prev.get('lista', []) if x.get('id')}
+    zaakc = {x['id']: x for x in prev.get('zaakceptowane', [])}
+    lid_pkt = {B[i][2] for i in z_punktem if B[i][2]}
+    for x in prev.get('lista', []):
+        if x.get('id') in lid_pkt and x['id'] not in zaakc:
+            zaakc[x['id']] = {k: x[k] for k in ('id', 'kat', 'fs', 'ulica', 'lat', 'lon', 'nowe')} | {
+                'od': od.get(x['id']), 'data': pdata['date'], 'bud': x.get('bud')}
     st = defaultdict(int); kand = {}
     for i, (g, _, lid, fs) in enumerate(B):
         kat, fsn = kategoria(fs)
@@ -151,22 +169,42 @@ def licz_gmine(kod):
         z, hits, kat, fsn, d0 = kand.pop(best)
         pozost -= gain; po += len(gain)
         g = geoms[best]; c = g.representative_point(); lo, la = Z.bw.transform(c.x, c.y)
-        lista.append({'n': len(lista) + 1, 'id': B[best][2], 'kat': kat, 'fs': fsn, 'ulica': ulica(named, g),
+        lista.append({'n': len(lista) + 1, 'id': B[best][2], 'od': od.get(B[best][2], pdata['date']), 'kat': kat, 'fs': fsn, 'ulica': ulica(named, g),
                       'lat': round(la, 6), 'lon': round(lo, 6), 'nowe': len(gain), 'po': po, 'wyj': round(d0, 1),
                       'bud': mapping(Z.rnd(Z.to_deg(g))), 'z': mapping(Z.rnd(Z.to_deg(z)))})
     st['bez_zysku'] = sum(1 for i in kand if not (kand[i][1] & pozost))
     out = {'gmina': kod, 'nazwa': G[kod]['properties']['nazwa'], 'grupa': GRUPA, 'v': Z.SPEEDS[GRUPA], 'czas_s': Z.T,
            'min_odl_m': MIN_ODL, 'mieszkalne': len(res), 'przed': przed, 'po': po, 'limit': LIMIT,
-           'wyczerpane': len(lista) < LIMIT, 'statystyka': dict(st), 'lista': lista, 'date': pdata['date']}
+           'wyczerpane': len(lista) < LIMIT, 'statystyka': dict(st), 'lista': lista,
+           'odrz': sorted(o['id'] for o in rej if o.get('g') == kod),
+           'zaakceptowane': sorted(zaakc.values(), key=lambda x: (x['data'], x['id'])), 'date': pdata['date']}
     json.dump(out, open(f'{Z.OUT}/propozycje_{kod}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(kod, out['nazwa'], 'propozycje', len(lista), dict(st), f'{time.time()-t0:.0f}s', flush=True)
     return kod
 
+def odrzucone():
+    return json.load(open(ODRZUCONE)) if os.path.exists(ODRZUCONE) else []
+
+def zmienione(G):
+    """Gminy, w których rejestr odrzuceń różni się od stanu z ostatniego przeliczenia."""
+    rej = odrzucone(); out = []
+    for k in sorted(G):
+        pp = f'{PREV}/propozycje_{k}.json'
+        if not os.path.exists(pp): continue
+        if set(json.load(open(pp)).get('odrz', [])) != {o['id'] for o in rej if o.get('g') == k}: out.append(k)
+    return out
+
 def main(kody):
     G, PW, *_ = Z.load_static()
+    if kody == ['--zmienione']:
+        kody = zmienione(G); print('gminy ze zmianą w rejestrze odrzuceń:', ' '.join(kody) or 'brak', flush=True)
+        if not kody: return
     kody = kody or sorted(G)
+    # budynki pobierane z góry, po kolei (tylko powiaty potrzebne dla wybranych gmin)
+    obszar = unary_union([Z.to_m(shape(G[k]['geometry'])) for k in kody]).buffer(Z.MARGIN)
     for p in sorted(PW):
-        if not os.path.exists(f'{Z.CACHE}/bdot/{p}_pelne.pkl'): bdot_pelne(p)
+        if Z.to_m(shape(PW[p]['geometry'])).intersects(obszar) and not os.path.exists(f'{Z.CACHE}/bdot/{p}_pelne.pkl'):
+            bdot_pelne(p)
     jobs = int(os.environ.get('ZASIEGI_JOBS', max(1, min(os.cpu_count(), 3))))
     with ProcessPoolExecutor(jobs, max_tasks_per_child=1) as ex:
         for fut in as_completed([ex.submit(licz_gmine, k) for k in kody]):

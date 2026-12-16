@@ -176,6 +176,11 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 .zpn{background:#e8590c;color:#fff;border:2px solid #fff;border-radius:50%;font:600 12px/18px Inter,sans-serif;text-align:center;box-shadow:0 1px 3px #0006}
 .zpb{margin-top:12px}
 #zProp td,#zProp th,#rProp td,#rProp th{text-align:left}#zProp tbody tr{cursor:pointer}
+.pbar{margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pbar input{flex:1;min-width:200px;font:14px Inter,sans-serif;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.pblk td:first-child{white-space:nowrap}
+.pck{width:17px;height:17px;vertical-align:-3px;margin:0 6px 0 0;cursor:pointer}
+.pdet{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:4px 10px}.pdet summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+#rep .pbar input{background:#fff;color:#121212;border-color:#c3ccd5}#rep .pdet{border-color:var(--l)}
 .zun{font-size:14px;color:var(--mute)}
 .zerr{display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:var(--mute);font-size:14px}
 .zas h3{margin:0 0 8px}
@@ -528,7 +533,7 @@ function tabs(){
   // stara wersja zasiegi.js z pamięci podręcznej przeglądarki nie może zablokować zakładek
   if(typeof ZAS.link==='function')ZAS.link({unit:k=>units[k],pick:k=>{if(units[k]&&selected!==units[k])select(units[k],true)},
     at:(len,ll)=>{const u=Object.values(units).find(u=>u.kod.length===len&&u.f&&contains(u,ll.lng,ll.lat));return u?u.kod:null},
-    limits:mapLimits,fitPopup:fitPopupOn});
+    limits:mapLimits,fitPopup:fitPopupOn,issue:openIssue});
   const V={map:['#view-map','#tab-map',''],zas:['#view-zas','#tab-zas','#zasiegi'],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty']};
   const show=v=>{const was=statsOn;statsOn=v==='stats';
     for(const k in V){$(V[k][0]).hidden=k!==v;$(V[k][1]).setAttribute('aria-selected',k===v)}
@@ -760,7 +765,7 @@ function rExcel(){
   withXlsx(add=>{
     add([['Raport punktów schronienia'],[R.u.name],[`Okres: ${pd(R.d0)} – ${pd(R.d1)}`],[],...R.S.map(s=>[s]),[],['Wskaźnik','Wartość'],...R.refs],'Podsumowanie',[60,22]);
     add([['Odczyt','Punkty',...ACC,'Na 10 tys.','Nowe','Usunięte','Zmienione'],...R.H.map((h,i)=>[pd(h.date),R.ns[i],...R.acc[i],+(R.p10[i].toFixed(2)),...(i?R.chs[i-1]:['','',''])])],'Dane w czasie',[12,9,13,12,18,11,8,10,11]);
-    if(R.lv==='gm'&&R.prop)add(ZAS.propRows(R.prop),'Propozycje punktów',[5,28,22,26,10,10,40,12,12,12]);
+    if(R.lv==='gm'&&R.prop)add(ZAS.propRows(R.prop),'Propozycje punktów',[5,28,22,26,10,10,40,12,12,14,12,30]);
     if(R.lv!=='gm'){const gs=gIn(R.u).map(g=>{const a=accAt(R.he,g),n=a[0]+a[1]+a[2];return[g.name,g.kind,g.pop,n,...a,g.pop?+(n/g.pop*1e4).toFixed(2):0,n-nAtK(R.H[0],g.kod)]}).sort((x,y)=>x[0].localeCompare(y[0],'pl'));
       add([['Gmina','Rodzaj','Ludność','Punkty',...ACC,'Na 10 tys.',`Zmiana od ${pd(R.d0)}`],...gs],'Gminy',[24,22,10,8,12,11,17,10,16])}
   },'raport-'+rFile(R.u,R.he.date),'#rTab');
@@ -830,12 +835,12 @@ function eRender(){
 }
 // --- weryfikacja: zgłoszenie (issue) w repozytorium, które zapisuje automat ---
 function repoSlug(){const h=location.hostname,p=location.pathname.split('/').filter(Boolean);return h.endsWith('.github.io')&&p[0]?h.split('.')[0]+'/'+p[0]:'Michal-Kon/PS'}
-function openIssue(title,text,data,msg){
+function openIssue(title,text,data,msg,wait='ok. 2 minutach'){
   const body=`${text}\n\nNie zmieniaj bloku poniżej – na jego podstawie automat zapisze zmianę.\n\n\`\`\`json\n${JSON.stringify(data)}\n\`\`\`\n`;
   const url=`https://github.com/${repoSlug()}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
   if(url.length>7500){msg.textContent='Zaznaczono zbyt wiele pozycji naraz. Podziel je na mniejsze części (np. po jednej gminie).';return}
   window.open(url,'_blank','noopener');
-  msg.textContent='Otworzyło się zgłoszenie na GitHubie. Kliknij tam zielony przycisk „Create”. Po ok. 2 minutach odśwież tę stronę, a zmiana będzie widoczna.';
+  msg.textContent='Otworzyło się zgłoszenie na GitHubie. Kliknij tam zielony przycisk „Create”. Po '+wait+' odśwież tę stronę, a zmiana będzie widoczna.';
 }
 function vBind(rows){
   const go=$('#vGo');if(!go)return;

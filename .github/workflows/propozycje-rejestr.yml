@@ -1,0 +1,62 @@
+# Rejestr odrzuconych propozycji nowych punktów (data/propozycje_odrzucone.json).
+# Zgłoszenie (issue) tworzy przycisk „Odrzuć” lub „Cofnij” przy propozycjach w zakładce
+# Zasięgi albo w raporcie gminy; działa tylko dla zgłoszeń właściciela repozytorium
+# z tytułem zaczynającym się od „Propozycje”. Po zapisie uruchamia przeliczenie
+# propozycji tylko dla gmin, których dotyczy zmiana (automat „Zasięgi 5 minut”).
+name: Rejestr propozycji punktów
+
+on:
+  issues:
+    types: [opened]
+
+concurrency:
+  group: update-data # nie w tym samym czasie co inne zapisy danych na main
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: startsWith(github.event.issue.title, 'Propozycje') && github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Zapisz zmianę w rejestrze
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python scripts/propozycje_rejestr.py --out "$RUNNER_TEMP/wynik.md" --gminy "$RUNNER_TEMP/gminy.txt"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/propozycje_odrzucone.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Rejestr propozycji: zgłoszenie #${{ github.event.issue.number }}"
+          git push
+      # push z tokenu automatu nie uruchamia innych automatów, więc przeliczenie uruchamiamy wprost
+      - name: Przelicz propozycje zmienionych gmin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          g=$(cat "$RUNNER_TEMP/gminy.txt")
+          [ -n "$g" ] || exit 0
+          gh workflow run zasiegi.yml --ref main -f tryb=propozycje -f zakres=zmienione
+      - name: Odpowiedz i zamknij zgłoszenie
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ github.event.issue.number }}
+        run: |
+          [ -f "$RUNNER_TEMP/wynik.md" ] || echo "❌ Nie udało się zapisać zmiany – szczegóły w zakładce Actions." > "$RUNNER_TEMP/wynik.md"
+          gh issue comment "$NR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/wynik.md"
+          if grep -q "^❌" "$RUNNER_TEMP/wynik.md"; then exit 0; fi
+          gh issue close "$NR" --repo "$GITHUB_REPOSITORY"

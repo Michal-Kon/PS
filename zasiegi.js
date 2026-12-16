@@ -13,8 +13,11 @@ const jf=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(u+': '
 const S={div:'pow',kod:'24',lvl:'woj',pow:null,gm:null,sp:'sprawni',acc:new Set([0,1,2]),obj:null,prop:false};
 const PROP={},PCOL='#e8590c';
 // propozycje nowych punktów (scripts/zasiegi/propozycje.py); null, gdy dla gminy ich nie policzono
-const loadProp=k=>PROP[k]!==undefined?Promise.resolve(PROP[k]):jf(D+`propozycje_${k}.json`).then(d=>PROP[k]=d,()=>PROP[k]=null);
-const propOpis=d=>`Liczone dla seniorów: ${fm(d.v,1)} m/s (${fm(d.v*3.6,1)} km/h), ${d.czas_s/60} min, ${fm(Math.round(d.v*d.czas_s))} m. Kandydaci: szkoły, przedszkola, urzędy, straż pożarna, przychodnie, szpitale, ośrodki pomocy społecznej, hale sportowe, domy kultury i biblioteki z BDOT10k. Pominięte: budynki z punktem, bliżej niż ${d.min_odl_m} m po drogach od istniejącego punktu i odrzucone. Kolejność: każda następna propozycja obejmuje najwięcej budynków mieszkalnych, których nie obejmują punkty ani wcześniejsze propozycje.`;
+// rejestr odrzuconych propozycji (data/propozycje_odrzucone.json, zapisywany przez automat „Rejestr propozycji punktów”)
+let REJ=null;const loadRej=()=>REJ?Promise.resolve(REJ):jf('data/propozycje_odrzucone.json').then(r=>REJ=r,()=>REJ=[]);
+const loadProp=k=>loadRej().then(()=>PROP[k]!==undefined?PROP[k]:jf(D+`propozycje_${k}.json`).then(d=>PROP[k]=d,()=>PROP[k]=null));
+const pd_=d=>d?(typeof pd=='function'?pd(d):d):'–';
+const propOpis=d=>`Liczone dla seniorów: ${fm(d.v,1)} m/s (${fm(d.v*3.6,1)} km/h), ${d.czas_s/60} min, ${fm(Math.round(d.v*d.czas_s))} m. Kandydaci: szkoły, przedszkola, urzędy, straż pożarna, przychodnie, szpitale, ośrodki pomocy społecznej, hale sportowe, domy kultury i biblioteki z BDOT10k. Pominięte: budynki z punktem, bliżej niż ${d.min_odl_m} m po drogach od istniejącego punktu i odrzucone w rejestrze. Kolejność: każda następna propozycja obejmuje najwięcej budynków mieszkalnych, których nie obejmują punkty ani wcześniejsze propozycje.`;
 const propKoniec=d=>{const st=d.statystyka||{};return `Brak kolejnych budynków publicznych, które zwiększyłyby zasięg w gminie (kandydaci: ${st.kandydaci||0}; z punktem: ${st.z_punktem||0}; bliżej niż ${d.min_odl_m} m od punktu: ${st.za_blisko||0}; odrzucone: ${st.odrzucone||0}; bez nowych budynków w zasięgu: ${st.bez_zysku||0}).`};
 let H=null; // łącze z główną aplikacją (index.html): jednostki, wspólny wybór, ograniczenie mapy, okienko
 let M,GJ,PJ,WJ,PT,map,home,tt,hl=null,lyCh,lyBnd,lyCov,lyDet,lyPts,ready=null,chL={},gmB={};
@@ -173,21 +176,51 @@ function panel(){
   ${S.lvl=='gm'?`<button class="btn sm zpb" id="zPropB" aria-pressed="${S.prop}">${S.prop?'Ukryj propozycje nowych punktów':'Pokaż propozycje nowych punktów'}</button><div id="zProp"></div>`:''}`;
   if(S.lvl=='gm'){q('#zPropB').onclick=()=>{S.prop=!S.prop;if(S.prop&&S.sp!='seniorzy'){S.sp='seniorzy';q('#zSp').querySelector('[value=seniorzy]').checked=true}draw()};
     if(S.prop)loadProp(S.gm).then(d=>{const el=q('#zProp');if(!el||S.lvl!='gm')return;if(!lyDet.getLayers().length&&d)draw();el.innerHTML=propHtml(d,true);
-      el.querySelectorAll('tr[data-n]').forEach(tr=>tr.onclick=()=>{const x=d.lista[+tr.dataset.n-1];map.fitBounds(L.geoJSON(x.z).getBounds(),{padding:[30,30],animate:false})})})}
+      el.querySelectorAll('tr[data-n]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('input'))return;const x=d.lista[+tr.dataset.n-1];map.fitBounds(L.geoJSON(x.z).getBounds(),{padding:[30,30],animate:false})})})}
   if(S.lvl!='woj')el.insertAdjacentHTML('beforeend','<div class="cmp"><a href="#" id="zBack">← całe województwo</a></div>');
   const bk=q('#zBack');if(bk)bk.onclick=e=>{e.preventDefault();map.closePopup(tt);go('24',true)};
   el.querySelectorAll('tr[data-k]').forEach(tr=>tr.onclick=()=>{map.closePopup(tt);go(tr.dataset.k,true)});
 }
 function propHtml(d,tab){
-  if(!d)return `<p class="zm">Propozycje nowych punktów są na razie policzone tylko dla gmin pilotażu: Gliwice, Knurów, Cieszyn, Bobrowniki.</p>`;
-  const pc=v=>d.mieszkalne?fm(100*v/d.mieszkalne,1)+'%':'–';
-  return `${tab?'<h3 style="margin:12px 0 4px">Propozycje nowych punktów</h3>':''}<p class="zm" style="margin:0 0 6px">${propOpis(d)}</p>
+  if(!d)return `<p class="zm">Propozycje nowych punktów dla tej gminy nie są jeszcze policzone. Policzy je automat „Zasięgi 5 minut”.</p>`;
+  const pc=v=>d.mieszkalne?fm(100*v/d.mieszkalne,1)+'%':'–',rej=(REJ||[]).filter(e=>e.g==d.gmina),za=d.zaakceptowane||[];
+  const ul=x=>ex(x.ulica||'–');
+  return `<div class="pblk" data-g="${d.gmina}">${tab?'<h3 style="margin:12px 0 4px">Propozycje nowych punktów</h3>':''}<p class="zm" style="margin:0 0 6px">${propOpis(d)}</p>
   <p style="margin:4px 0">Budynki mieszkalne w zasięgu seniorów: <b>${fm(d.przed)}</b> (${pc(d.przed)}) → po ${d.lista.length} propozycjach <b>${fm(d.po)}</b> (${pc(d.po)}) z ${fm(d.mieszkalne)}.</p>
-  ${d.lista.length?`<div class="${tab?'ztbl':'rsc'}"><table class="${tab?'':'rref'}"><thead><tr><th>Nr</th><th>Budynek (BDOT10k)</th><th>Ulica</th><th>Nowe b. mieszk.</th><th>Narastająco</th><th>Status</th></tr></thead><tbody>${d.lista.map(x=>`<tr data-n="${x.n}"><td>${x.n}</td><td>${ex(x.fs)}</td><td>${ex(x.ulica||'–')}</td><td>+${fm(x.nowe)}</td><td>${pc(x.po)}</td><td>propozycja</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${d.lista.length?`<div class="${tab?'ztbl':'rsc'}"><table class="${tab?'':'rref'}"><thead><tr><th>Nr</th><th>Budynek (BDOT10k)</th><th>Ulica</th><th>Nowe b. mieszk.</th><th>Narastająco</th><th>Status</th></tr></thead><tbody>${d.lista.map(x=>`<tr data-n="${x.n}"><td><input type="checkbox" class="pck noprint" data-n="${x.n}" aria-label="Zaznacz propozycję ${x.n} do odrzucenia">${x.n}</td><td>${ex(x.fs)}</td><td>${ul(x)}</td><td>+${fm(x.nowe)}</td><td>${pc(x.po)}</td><td>${rej.some(e=>e.id==x.id)?'odrzucona, czeka na przeliczenie':'propozycja'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="pbar noprint"><input class="pnote" maxlength="300" placeholder="Uzasadnienie (wymagane), np. budynek bez piwnicy" aria-label="Uzasadnienie odrzucenia"><button class="btn sm podrz" disabled>Odrzuć zaznaczone</button><p class="zm pmsg" role="status" style="flex-basis:100%;margin:0"></p></div>`:''}
   ${d.wyczerpane?`<p class="zm"><b>${propKoniec(d)}</b></p>`:''}
-  <p class="zm">Propozycje to budynki do sprawdzenia w terenie, a nie gotowe punkty: BDOT10k nie mówi o piwnicach, konstrukcji ani dostępności budynku. Stan na odczyt ${ex(d.date)}.</p>`;
+  ${za.length?`<h4 style="margin:12px 0 4px">Zaakceptowane (${za.length})</h4><p class="zm" style="margin:0 0 4px">W budynku z propozycji pojawił się punkt w danych z dane.gov.pl.</p>
+  <div class="${tab?'ztbl':'rsc'}"><table class="${tab?'':'rref'}"><thead><tr><th>Budynek</th><th>Ulica</th><th>Zaproponowano</th><th>Punkt w danych</th><th>Status</th></tr></thead><tbody>${za.map(x=>`<tr><td>${ex(x.fs)}</td><td>${ul(x)}</td><td>${pd_(x.od)}</td><td>${pd_(x.data)}</td><td>zaakceptowana</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${rej.length?`<details class="pdet noprint"><summary>Odrzucone (${rej.length})</summary><p class="zm" style="margin:0 0 4px">Te budynki nie są proponowane. „Cofnij” przywraca budynek do kandydatów.</p>
+  <div class="ztbl"><table><thead><tr><th>Nr</th><th>Budynek</th><th>Ulica</th><th>Odrzucono</th><th>Uzasadnienie</th><th></th></tr></thead><tbody>${rej.map(e=>`<tr><td>${e.nr}</td><td>${ex(e.fs||e.id)}</td><td>${ul(e)}</td><td>${pd_(e.data)}</td><td>${ex(e.uwaga)}</td><td><button class="btn sm pcof" data-nr="${e.nr}">Cofnij</button></td></tr>`).join('')}</tbody></table></div><p class="zm pmsg2" role="status"></p></details>`:''}
+  <p class="zm">Propozycje to budynki do sprawdzenia w terenie, a nie gotowe punkty: BDOT10k nie mówi o piwnicach, konstrukcji ani dostępności budynku. Stan na odczyt ${ex(d.date)}.</p></div>`;
 }
-return{link:h=>H=h,loadProp,propHtml,propRows:d=>d?[['Nr','Budynek (BDOT10k)','Kategoria','Ulica','Szer.','Dług.','Id BDOT10k','Nowe budynki mieszkalne','Narastająco','Status'],...d.lista.map(x=>[x.n,x.fs,x.kat,x.ulica,x.lat,x.lon,x.id,x.nowe,x.po,'propozycja'])]:null,show(kod){const first=!ready;init(kod).then(()=>{if(!map)return;map.invalidateSize();
+// odrzucenie i cofnięcie: zgłoszenie (issue) na GitHubie, które zapisuje automat (jak weryfikacja w raporcie błędów)
+function pUpd(b){const n=b.querySelectorAll('.pck:checked').length,go=b.querySelector('.podrz');if(!go)return;
+  go.disabled=!(n&&b.querySelector('.pnote').value.trim());go.textContent=`Odrzuć zaznaczone${n?` (${n})`:''}`}
+document.addEventListener('change',e=>{if(e.target.matches('.pblk .pck'))pUpd(e.target.closest('.pblk'))});
+document.addEventListener('input',e=>{if(e.target.matches('.pblk .pnote'))pUpd(e.target.closest('.pblk'))});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.pblk');if(!b||!H)return;const d=PROP[b.dataset.g];
+  if(e.target.closest('.podrz')&&d){
+    const ns=[...b.querySelectorAll('.pck:checked')].map(c=>+c.dataset.n),note=b.querySelector('.pnote').value.trim();if(!ns.length||!note)return;
+    const poz=d.lista.filter(x=>ns.includes(x.n)).map(x=>({id:x.id,g:d.gmina,fs:x.fs,kat:x.kat,ulica:x.ulica,lat:x.lat,lon:x.lon}));
+    H.issue(`Propozycje: odrzucenie ${poz.length} propozycji w gminie ${d.nazwa}`,
+      `Odrzucenie propozycji nowych punktów (gmina ${d.nazwa}).\n\nUzasadnienie: ${note}\n\n${poz.map(p=>`- ${p.fs}, ${p.ulica||'bez ulicy'}`).join('\n')}`,
+      {akcja:'odrzuc',uwaga:note,pozycje:poz},b.querySelector('.pmsg'),'kilkunastu minutach (automat przelicza propozycje gminy)');
+  }
+  const c=e.target.closest('.pcof');
+  if(c){const n=+c.dataset.nr;H.issue(`Propozycje: cofnięcie odrzucenia nr ${n}`,`Cofnięcie odrzucenia nr ${n}. Budynek wróci do kandydatów na nowe punkty.`,{akcja:'cofnij',nr:[n]},b.querySelector('.pmsg2'),'kilkunastu minutach (automat przelicza propozycje gminy)')}
+});
+function propRows(d){
+  if(!d)return null;const rej=(REJ||[]).filter(e=>e.g==d.gmina);
+  return [['Nr','Budynek (BDOT10k)','Kategoria','Ulica','Szer.','Dług.','Id BDOT10k','Nowe budynki mieszkalne','Narastająco','Status','Data','Uzasadnienie'],
+    ...d.lista.map(x=>[x.n,x.fs,x.kat,x.ulica,x.lat,x.lon,x.id,x.nowe,x.po,'propozycja',x.od||'','']),
+    ...(d.zaakceptowane||[]).map(x=>['',x.fs,x.kat,x.ulica,x.lat,x.lon,x.id,'','','zaakceptowana',x.data||'','']),
+    ...rej.map(e=>['',e.fs,e.kat,e.ulica,e.lat,e.lon,e.id,'','','odrzucona',e.data||'',e.uwaga||''])];
+}
+return{link:h=>H=h,loadProp,propHtml,propRows,show(kod){const first=!ready;init(kod).then(()=>{if(!map)return;map.invalidateSize();
   // ta sama jednostka co w pozostałych zakładkach (widok punktu zostaje, jeśli punkt leży w tej gminie)
   if(!first&&kod&&kod!==S.kod){map.closePopup(tt);go(kod,true,false)}})}};
 })();
