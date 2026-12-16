@@ -187,6 +187,9 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 .bmbox{position:absolute;right:0;top:calc(100% + 4px);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:210px;box-shadow:0 2px 8px #0003;font:13px Inter,sans-serif}
 .bmbox .bmh{font-weight:600;margin-bottom:4px}.bmbox label{display:flex;gap:6px;align-items:center;padding:3px 0;cursor:pointer;white-space:nowrap}
 .bm-orto .leaflet-tile-pane{filter:none!important}
+.bm-jasny .leaflet-tile-pane{filter:grayscale(1) contrast(.8) brightness(1.08)}
+:root[data-theme=dark] .bm-jasny .leaflet-tile-pane{filter:brightness(.65) invert(1) contrast(.9) grayscale(1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .bm-jasny .leaflet-tile-pane{filter:brightness(.65) invert(1) contrast(.9) grayscale(1)}}
 .zerr{display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:var(--mute);font-size:14px}
 .zas h3{margin:0 0 8px}
 .zsp{display:flex;flex-direction:column;gap:6px}
