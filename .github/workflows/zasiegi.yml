@@ -2,11 +2,13 @@
 #
 # Tryby:
 #  - pelne: przelicza zasięgi całego województwa (scripts/zasiegi/licz_zasiegi.py,
-#    około 1,5 h), potem propozycje. Tylko we wtorek po aktualizacji punktów
-#    albo ręcznie („Run workflow” → tryb „pelne”).
+#    około 1,5 h), potem propozycje dla wszystkich gmin. Tylko we wtorek po
+#    aktualizacji punktów albo ręcznie („Run workflow” → tryb „pelne”).
 #  - propozycje: bierze zasięgi z ostatniego wydania i liczy tylko propozycje
-#    (kilka minut). Po zmianie skryptów zasięgów lub listy odrzuconych na main
-#    i ręcznie (domyślny tryb przycisku).
+#    (całe województwo około godziny).
+#    Po zmianie skryptów zasięgów lub listy odrzuconych na main i ręcznie (domyślny
+#    tryb przycisku). Zakres „zmienione” (uruchamia go automat „Rejestr propozycji
+#    punktów”) liczy tylko gminy, w których zmienił się rejestr odrzuceń.
 #  - test (pull request): próba na Knurowie, bez publikacji.
 # Wynik trafia do pliku zasiegi-data.zip w wydaniu „zasiegi-dane”; dane są duże,
 # więc nie ma ich w historii repozytorium. Publikacja strony pobiera je z wydania.
@@ -20,10 +22,15 @@ on:
   workflow_dispatch:
     inputs:
       tryb:
-        description: "propozycje – tylko propozycje (kilka minut); pelne – zasięgi całego województwa i propozycje (ok. 1,5 h)"
+        description: "propozycje – tylko propozycje (około godziny, jedna gmina kilka minut); pelne – zasięgi całego województwa i propozycje (ok. 1,5 h)"
         type: choice
         options: [propozycje, pelne]
         default: propozycje
+      zakres:
+        description: "propozycje dla: wszystkie – wszystkich gmin; zmienione – tylko gmin ze zmianą w rejestrze odrzuceń"
+        type: choice
+        options: [wszystkie, zmienione]
+        default: wszystkie
   push:
     branches: [main]
     paths: ["scripts/zasiegi/**", "data/propozycje_odrzucone.json"]
@@ -36,9 +43,10 @@ concurrency:
 
 env:
   TRYB: ${{ github.event_name == 'schedule' && 'pelne' || github.event_name == 'pull_request' && 'test' || github.event_name == 'workflow_dispatch' && inputs.tryb || 'propozycje' }}
-  PILOT: "2466011 2405011 2403011 2401042"
+  PROP_ARGS: ${{ github.event_name == 'pull_request' && '2405011' || github.event_name == 'workflow_dispatch' && inputs.zakres == 'zmienione' && '--zmienione' || '' }}
   ZASIEGI_OUT: ${{ github.workspace }}/../zasiegi_out
   ZASIEGI_CACHE: ${{ github.workspace }}/../zasiegi_cache
+  ZASIEGI_PREV: ${{ github.workspace }}/../zasiegi_prev # poprzednie propozycje (status „zaakceptowana”)
 
 jobs:
   licz:
@@ -54,20 +62,23 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install shapely pyproj pyarrow pyshp numpy
-      - name: Zasięgi z ostatniego wydania (tryb propozycje)
-        if: env.TRYB == 'propozycje'
+      - name: Dane z ostatniego wydania
+        if: env.TRYB != 'test'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh release download zasiegi-dane -p zasiegi-data.zip -D "$RUNNER_TEMP"
-          mkdir -p "$ZASIEGI_OUT" && unzip -q -o "$RUNNER_TEMP/zasiegi-data.zip" -d "$ZASIEGI_OUT"
+          mkdir -p "$ZASIEGI_PREV" && unzip -q -o "$RUNNER_TEMP/zasiegi-data.zip" 'propozycje_*.json' -d "$ZASIEGI_PREV" || true
+          # tryb propozycje: zasięgi bez zmian, z wydania
+          if [ "$TRYB" = propozycje ]; then mkdir -p "$ZASIEGI_OUT" && unzip -q -o "$RUNNER_TEMP/zasiegi-data.zip" -d "$ZASIEGI_OUT"; fi
       - name: Przelicz zasięgi
         if: env.TRYB != 'propozycje'
         # w PR tylko próba na jednej gminie (Knurów)
         run: python scripts/zasiegi/licz_zasiegi.py ${{ env.TRYB == 'test' && '2405011' || '' }}
-      - name: Propozycje nowych punktów (pilotaż – 4 gminy)
-        run: python scripts/zasiegi/propozycje.py ${{ env.TRYB == 'test' && '2405011' || env.PILOT }}
+      - name: Propozycje nowych punktów
+        # PR: tylko Knurów; rejestr odrzuceń: tylko zmienione gminy; poza tym całe województwo
+        run: python scripts/zasiegi/propozycje.py $PROP_ARGS
       - name: Spakuj dane
         if: env.TRYB != 'test'
         run: |
