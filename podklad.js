@@ -7,7 +7,8 @@ const ORTO='https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardRes
 const DEF=[
   {k:'none',n:'Bez podkładu'},
   {k:'osm',n:'OpenStreetMap',url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',max:19,a:OSM},
-  {k:'jasny',n:'Jasny szary (CARTO)',url:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',sub:'abcd',max:20,a:OSM+' © <a href="https://carto.com/attributions">CARTO</a>'},
+  // jasny szary: te same kafelki OpenStreetMap, odbarwione w przeglądarce (CARTO wymaga już klucza API)
+  {k:'jasny',n:'Jasny szary',url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',max:19,a:OSM,gray:true},
   {k:'orto',n:'Ortofotomapa (Geoportal)',wms:ORTO,lay:'Raster',max:20,a:'Ortofotomapa © <a href="https://www.geoportal.gov.pl">GUGiK</a>'}];
 const KEY='ps-podklad';
 let cur='osm';try{const v=localStorage.getItem(KEY);if(DEF.some(d=>d.k===v))cur=v}catch(e){}
@@ -56,7 +57,11 @@ async function drawBase(x,m,c0,w,h){
   for(let tx=x0;tx<=x1;tx++)for(let ty=y0;ty<=y1;ty++){if(ty<0||ty>=n)continue;const xx=((tx%n)+n)%n,s=d.sub?d.sub[(i++)%d.sub.length]:'';
     const u=L.Util.template(d.url,{s,z:tz,x:xx,y:ty,r:''});
     jobs.push(loadImg(u).then(im=>{if(im)x.drawImage(im,tx*256/k-tl.x,ty*256/k-tl.y,256/k+.5,256/k+.5);return !!im}))}
-  const r=await Promise.all(jobs);return r.some(Boolean)||!r.length;
+  const r=await Promise.all(jobs);
+  if(d.gray){const im=x.getImageData(0,0,x.canvas.width,x.canvas.height),p=im.data; // jak filtr CSS .bm-jasny
+    for(let j=0;j<p.length;j+=4){let v=.299*p[j]+.587*p[j+1]+.114*p[j+2];v=Math.min(255,((v-128)*.8+128)*1.08);p[j]=p[j+1]=p[j+2]=v}
+    x.putImageData(im,0,0)}
+  return r.some(Boolean)||!r.length;
 }
 const svgImg=(el,w,h)=>{const c=el.cloneNode(true);c.setAttribute('width',w);c.setAttribute('height',h);c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.style.transform='';
   const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)],{type:'image/svg+xml'}));
