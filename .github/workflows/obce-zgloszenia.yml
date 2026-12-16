@@ -1,0 +1,26 @@
+# Zamyka zgłoszenia „Weryfikacja…” i „Propozycje…” założone przez kogoś innego niż właściciel
+# repozytorium. Takie zgłoszenia i tak niczego nie zmieniają (automaty „Weryfikacja pozycji
+# raportu błędów” i „Rejestr propozycji punktów” przyjmują tylko zgłoszenia właściciela),
+# ale bez tego zostawałyby otwarte w zakładce Issues.
+name: Obce zgłoszenia zmian
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  close:
+    if: >-
+      (startsWith(github.event.issue.title, 'Weryfikacja') || startsWith(github.event.issue.title, 'Propozycje'))
+      && github.event.issue.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Odpowiedz i zamknij zgłoszenie
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$NR" --repo "$GITHUB_REPOSITORY" --body "🔒 To zgłoszenie nie zostało zapisane: zatwierdzać i odrzucać pozycje może tylko właściciel repozytorium. Dane pozostają bez zmian. Jeśli zauważyłeś błąd w danych, opisz go w zwykłym zgłoszeniu z innym tytułem."
+          gh issue close "$NR" --repo "$GITHUB_REPOSITORY" --reason "not planned"
