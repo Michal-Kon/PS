@@ -81,7 +81,9 @@ tbody tr{cursor:pointer}
 .tt .tr .t{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.tt .tr .t i{display:block;height:100%}
 .tt .tr em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
 .tabs{border-bottom:1px solid var(--line);background:var(--bg)}
-.tabs .in{max-width:1400px;margin:0 auto;padding:0 20px;display:flex;gap:4px}
+.tabs .in{max-width:1400px;margin:0 auto;padding:0 20px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;white-space:nowrap}
+@media(max-width:600px){.tabs .in{padding:0 8px;gap:0}.tabs button{padding:12px 10px 9px}}
 .tabs button{font:600 15px Inter,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:12px 14px 9px;cursor:pointer}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--org)}
 #view-stats{max-width:1400px;margin:0 auto;padding:16px 20px 32px}
@@ -210,6 +212,52 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 #zStats>table td{padding:3px 0;border:0;text-align:right}#zStats>table td:first-child{text-align:left}
 .zozo{margin:6px 0 8px;padding:0;list-style:none;font-size:13px;max-height:160px;overflow:auto}
 .ztbl{max-height:300px;overflow:auto;margin-top:10px;border-top:1px solid var(--line)}
+/* zakładka Informacje: wyciąg z przepisów i analiza */
+#view-inf{max-width:1400px;margin:0 auto;padding:20px 20px 48px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:36px;align-items:start}
+@media(max-width:900px){#view-inf{grid-template-columns:minmax(0,1fr);gap:16px}}
+.itoc{position:sticky;top:12px;background:var(--panel);border-radius:10px;padding:14px 16px;font-size:14px}
+@media(max-width:900px){.itoc{position:static}}
+.itoc ol{margin:0 0 12px;padding-left:22px}.itoc li{margin:3px 0}.itoc a{color:var(--ink);text-decoration:none}.itoc a:hover{color:var(--blue);text-decoration:underline}
+.itoc .ipdf{display:inline-flex;align-items:center;text-decoration:none}
+.idoc{max-width:860px;font-size:16px;line-height:1.6}
+.idoc a{color:var(--blue)}
+.idoc section{margin-top:34px;scroll-margin-top:12px}
+.ikick{margin:0;color:#c26f00;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.idoc .ititle{font:600 clamp(30px,4vw,42px)/1.08 "Source Serif 4",Georgia,serif;margin:2px 0 16px}
+.idoc h2{font:600 26px/1.15 "Source Serif 4",Georgia,serif;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.idoc h3{font:600 16px Inter,sans-serif;margin:22px 0 8px;color:var(--blue)}
+.idoc p{margin:0 0 12px}.idoc ul,.idoc ol{margin:0 0 12px;padding-left:24px}.idoc li{margin:4px 0}
+.ilead{background:var(--panel);border-left:4px solid var(--org);border-radius:4px;padding:14px 18px;margin:0 0 14px}.ilead p{margin:0}
+.ikeys{list-style:none;padding:0!important;display:grid;gap:8px}
+.ikeys li{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0}.ikeys b{color:var(--blue)}
+.ilaw{margin:0 0 10px;padding:12px 18px;background:var(--panel);border-left:4px solid var(--blue);border-radius:4px;font:16px/1.6 "Source Serif 4",Georgia,serif}
+.ilaw ol{margin:6px 0;padding-left:24px}
+.icom{font-size:14.5px;color:var(--mute)}.icom b{color:var(--ink)}
+.inote{font-size:14.5px;color:var(--mute);border:1px dashed var(--line);border-radius:8px;padding:10px 14px}.inote b{color:var(--ink)}
+.isc{overflow-x:auto;margin:0 0 14px}
+.itab{font-size:14px;line-height:1.45}
+.itab th,.itab td{text-align:left!important;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:normal}
+.itab thead th{position:static;cursor:default;background:var(--panel);color:var(--mute);font-size:12.5px}
+.itab tbody th{position:static;cursor:default;background:none;color:var(--ink);font-size:14px;white-space:nowrap}
+.itab tbody tr{cursor:default}
+.imeta{margin-bottom:6px}.imeta th{position:static;width:12em;background:none;color:var(--mute);font-size:13px;font-weight:600;white-space:normal}
+.ifig{margin:16px 0 20px}.ifig img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
+.ifig figcaption{font-size:13px;color:var(--mute);margin-top:6px;font-style:italic}
+.iform{font:600 20px "Source Serif 4",Georgia,serif;text-align:center;background:var(--panel);border-radius:8px;padding:12px}
+.isteps{list-style:none;counter-reset:st;padding:0!important}
+.isteps li{counter-increment:st;position:relative;padding:4px 0 4px 44px;margin:0 0 10px}
+.isteps li::before{content:counter(st);position:absolute;left:0;top:2px;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font:600 14px Inter,sans-serif}
+:root .isteps li::before{background:#0b3d91}
+.inum{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 0 12px}
+.inum div{background:var(--panel);border-radius:10px;padding:12px 14px;border-top:3px solid var(--org)}
+.inum b{display:block;font:600 28px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums}.inum span{display:block;font-size:13px;color:var(--mute)}
+.itl{list-style:none;padding:0!important;border-left:3px solid var(--line);margin-left:8px!important}
+.itl li{position:relative;padding:0 0 14px 22px;margin:0}
+.itl li::before{content:"";position:absolute;left:-9px;top:5px;width:15px;height:15px;border-radius:50%;background:var(--bg);border:3px solid var(--blue)}
+.itl li.now::before{background:var(--org);border-color:var(--org)}
+.itl time{display:block;font-weight:600;font-size:14px}.itl li.now time{color:#c26f00}
+.itl small{display:block;color:var(--mute);font-size:13px}
+body.inf-on .notes{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -230,7 +278,7 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <div class="pb2"><button class="btn" id="pinOk" value="ok">Włącz</button><button class="btn" type="button" id="pinNo">Anuluj</button></div></form></dialog>
 
 <nav class="tabs" role="tablist" aria-label="Widok">
-<div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-zas" aria-selected="false" aria-controls="view-zas">Zasięgi</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button><button role="tab" id="tab-cmp" aria-selected="false" aria-controls="view-cmp">Porównanie</button><button role="tab" id="tab-rep" aria-selected="false" aria-controls="view-rep">Raporty</button></div>
+<div class="in"><button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Mapa</button><button role="tab" id="tab-zas" aria-selected="false" aria-controls="view-zas">Zasięgi</button><button role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">Statystyki</button><button role="tab" id="tab-cmp" aria-selected="false" aria-controls="view-cmp">Porównanie</button><button role="tab" id="tab-rep" aria-selected="false" aria-controls="view-rep">Raporty</button><button role="tab" id="tab-inf" aria-selected="false" aria-controls="view-inf">Informacje</button></div>
 </nav>
 
 <main id="view-map" role="tabpanel" aria-labelledby="tab-map">
@@ -309,6 +357,340 @@ table.cpos td:not(:first-child),table.cpos th:not(:first-child){text-align:right
 <button class="btn" id="rPrint">Drukuj / zapisz PDF</button><button class="btn" id="rXls">Eksport do Excela</button><button class="btn" id="rDoc">Eksport do Worda</button>
 </div>
 <article id="rep"></article>
+</section>
+
+<section id="view-inf" role="tabpanel" aria-labelledby="tab-inf" hidden>
+<nav class="itoc" aria-label="Spis treści">
+<h3>Spis treści</h3>
+<ol>
+<li><a href="#i-stresz">Streszczenie</a></li>
+<li><a href="#i-1">Cel i zakres</a></li>
+<li><a href="#i-2">Podstawa prawna</a></li>
+<li><a href="#i-3">Wyciąg z ustawy</a></li>
+<li><a href="#i-4">Punkt schronienia a OZO</a></li>
+<li><a href="#i-5">Identyfikacja punktów</a></li>
+<li><a href="#i-6">Zawiadomienia i informacja</a></li>
+<li><a href="#i-7">Oznakowanie</a></li>
+<li><a href="#i-8">Udostępnianie i obowiązki</a></li>
+<li><a href="#i-9">Program OLiOC 2027–2031</a></li>
+<li><a href="#i-10">Harmonogram</a></li>
+<li><a href="#i-11">Wnioski</a></li>
+<li><a href="#i-12">Źródła</a></li>
+</ol>
+<a class="btn ipdf" href="informacje/punkty-schronienia-przepisy-i-analiza.pdf" download>Pobierz PDF</a>
+</nav>
+
+<article class="idoc">
+<p class="ikick">Wyciąg z przepisów i analiza</p>
+<h2 class="ititle">Punkty schronienia</h2>
+<table class="itab imeta">
+<tr><th scope="row">Rodzaj opracowania</th><td>Raport analityczny – wyciąg z przepisów wraz z omówieniem</td></tr>
+<tr><th scope="row">Przedmiot</th><td>Punkty schronienia (art. 84a ustawy o ochronie ludności i obronie cywilnej)</td></tr>
+<tr><th scope="row">Stan prawny</th><td>na dzień 16 grudnia 2026 r.</td></tr>
+<tr><th scope="row">Materiały wyjściowe</th><td>ustawa OLiOC i jej nowelizacja z 17 kwietnia 2026 r.; rozporządzenie MSWiA z 28 września 2026 r.; Program OLiOC na lata 2027–2031; komunikaty MSWiA i PSP</td></tr>
+</table>
+
+<section id="i-stresz">
+<h2>Streszczenie</h2>
+<div class="ilead">
+<p>Punkt schronienia jest odrębną od obiektów zbiorowej ochrony (OZO) kategorią miejsca ochrony ludności, wprowadzoną do ustawy OLiOC nowelizacją z 17 kwietnia 2026 r. (Dz. U. poz. 646), obowiązującą od 29 maja 2026 r. Zapewnia wyłącznie podstawową ochronę przed nagłymi zjawiskami pogodowymi i skutkami użycia konwencjonalnych środków rażenia, w szczególności odłamkami.</p>
+</div>
+<h3>Najważniejsze ustalenia</h3>
+<ul class="ikeys">
+<li><b>Identyfikacja</b> punktów schronienia należy wyłącznie do właściwego miejscowo komendanta powiatowego (miejskiego) PSP (art. 91a ust. 1). Status nie wynika z oceny właściciela ani organu gminy.</li>
+<li><b>Zawiadomienie</b> o zidentyfikowanym punkcie otrzymują wójt (burmistrz, prezydent miasta), starosta oraz właściciel lub zarządca nieruchomości (art. 91a ust. 2).</li>
+<li><b>Udostępnienie</b> w razie alarmu, w szczególności o zagrożeniu uderzeniem z powietrza, jest obowiązkiem właściciela lub zarządcy – „w miarę możliwości” i na czas trwania zagrożenia (art. 103a).</li>
+<li><b>Oznakowanie</b> wg załącznika nr 1a do rozporządzenia MSWiA w sprawie ochrony przeciwpożarowej (Dz. U. 2026 poz. 1276) jest obowiązkowe; punkty zidentyfikowane przed 30 września 2026 r. należy oznakować najpóźniej do 31 grudnia 2026 r.</li>
+<li><b>Ewidencja i informacja:</b> dane o punktach trafiają do Centralnej Ewidencji OZO, a ludność jest o nich informowana m.in. przez narzędzie „Gdzie się ukryć” (ponad 81 tys. punktów według stanu z marca 2026 r.).</li>
+<li><b>Program OLiOC 2027–2031</b> wyodrębnia punkty schronienia jako podobszar 5C i zakłada ich oznakowanie w całym kraju w 2027 r. oraz pełną dostępność w latach 2030–2031.</li>
+</ul>
+</section>
+
+<section id="i-1">
+<h2>1. Wprowadzenie, cel i zakres opracowania</h2>
+<p>Celem opracowania jest zestawienie w jednym miejscu przepisów prawa oraz materiałów wykonawczych dotyczących punktów schronienia, z ich omówieniem pod kątem zadań poszczególnych adresatów. Opracowanie ma charakter roboczego materiału analitycznego i nie stanowi wykładni wiążącej organów.</p>
+<p>Zakres obejmuje:</p>
+<ol>
+<li>wyciąg z ustawy z dnia 5 grudnia 2024 r. o ochronie ludności i obronie cywilnej (dalej: ustawa OLiOC) w brzmieniu nadanym nowelizacją z 17 kwietnia 2026 r. – w pełnym brzmieniu przepisów dotyczących punktów schronienia;</li>
+<li>obowiązek oznakowania wynikający z rozporządzenia MSWiA w sprawie ochrony przeciwpożarowej budynków, innych obiektów budowlanych i terenów;</li>
+<li>wytyczne pomocnicze PSP do identyfikacji punktów schronienia oraz dobre praktyki;</li>
+<li>miejsce punktów schronienia w Programie Ochrony Ludności i Obrony Cywilnej na lata 2027–2031;</li>
+<li>wnioski i rekomendacje dla KP/KM PSP, gmin i powiatów oraz właścicieli i zarządców obiektów.</li>
+</ol>
+<p>Grafiki zamieszczone w opracowaniu stanowią opracowanie własne na podstawie wiedzy i dostępnych materiałów. Teksty przepisów przytoczono za tekstem ogłoszonym w Dzienniku Ustaw; w przypadku rozbieżności rozstrzyga tekst urzędowy.</p>
+<p class="inote"><b>Uwaga terminologiczna:</b> obowiązujący program dla okresu 2026 r. to Program OLiOC na lata 2025–2026, a kolejny program przyjęty uchwałą Rady Ministrów nr 202 z 6 października 2026 r. obejmuje lata 2027–2031. Zgodnie z art. 10 nowelizacji w latach 2025–2026 podstawą realizacji zadań pozostaje Program na lata 2025–2026.</p>
+</section>
+
+<section id="i-2">
+<h2>2. Podstawa prawna</h2>
+<p>Regulacja punktów schronienia opiera się na ustawie OLiOC (rozdział 9) oraz na rozporządzeniu przeciwpożarowym, które określa wzór i termin oznakowania. Akty programowe wyznaczają kierunki i finansowanie.</p>
+<div class="isc"><table class="itab">
+<thead><tr><th>Akt</th><th>Publikator</th><th>Znaczenie dla punktów schronienia</th></tr></thead>
+<tbody>
+<tr><td>Ustawa z dnia 5 grudnia 2024 r. o ochronie ludności i obronie cywilnej</td><td>Dz. U. poz. 1907, z 2025 r. poz. 1705 oraz z 2026 r. poz. 646 i 815</td><td>Rozdział 9 „Obiekty zbiorowej ochrony i punkty schronienia”; art. 69 pkt 5, 82, 84a, 91a, 103a, 108, 109, 114 ust. 4, 201 ust. 3</td></tr>
+<tr><td><a href="https://eli.gov.pl/api/acts/DU/2026/646/text/T/D20260646L.pdf">Ustawa z dnia 17 kwietnia 2026 r. o zmianie ustawy o ochronie ludności i obronie cywilnej oraz niektórych innych ustaw</a></td><td>Dz. U. 2026 poz. 646</td><td>Wprowadza kategorię punktów schronienia; w życiu od 29 maja 2026 r. (art. 14: 14 dni od ogłoszenia)</td></tr>
+<tr><td>Rozporządzenie MSWiA z dnia 7 czerwca 2010 r. w sprawie ochrony przeciwpożarowej budynków, innych obiektów budowlanych i terenów</td><td>Dz. U. z 2023 r. poz. 822, z późn. zm.</td><td>§ 4 ust. 2 pkt 7 i załącznik nr 1a – obowiązek i sposób oznakowania</td></tr>
+<tr><td><a href="https://www.gov.pl/attachment/9e41e9df-93c0-4b1d-a94d-f7ca91e16399">Rozporządzenie MSWiA z dnia 28 września 2026 r. zmieniające rozporządzenie w sprawie ochrony przeciwpożarowej…</a></td><td>Dz. U. 2026 poz. 1276</td><td>Dodaje obowiązek oznakowania; termin przejściowy 31 grudnia 2026 r.; w życiu od 30 września 2026 r.</td></tr>
+<tr><td><a href="https://www.gov.pl/attachment/e9756f3b-9636-41b8-bf38-483577c2e416">Uchwała nr 202 Rady Ministrów z dnia 6 października 2026 r. w sprawie przyjęcia Programu Ochrony Ludności i Obrony Cywilnej na lata 2027–2031</a></td><td>M.P. 2026 poz. 1017</td><td>Podobszar 5C „Punkty schronienia”, kamienie milowe 2027–2031</td></tr>
+<tr><td><a href="https://api.sejm.gov.pl/eli/acts/DU/2026/946/text.pdf">Rozporządzenie Rady Ministrów z dnia 13 lipca 2026 r. w sprawie szczegółowej zawartości Programu OLiOC</a></td><td>Dz. U. 2026 poz. 946</td><td>Struktura Programu (część diagnostyczna, finansowa, obszary i zadania)</td></tr>
+<tr><td>Program OLiOC na lata 2025–2026</td><td>M.P. 2025 poz. 541</td><td>Podstawa realizacji zadań do końca 2026 r. (art. 10 nowelizacji)</td></tr>
+</tbody></table></div>
+<p class="inote">Akty powiązane: rozporządzenie MSWiA z 9 lipca 2025 r. dotyczące miejsc doraźnego schronienia (Dz. U. poz. 932) oraz rozporządzenie MSWiA z 4 listopada 2025 r. w sprawie warunków technicznych budowli ochronnych (Dz. U. poz. 1548). Dla punktów schronienia nie wydano odrębnego rozporządzenia technicznego.</p>
+</section>
+
+<section id="i-3">
+<h2>3. Wyciąg z ustawy OLiOC – przepisy dotyczące punktów schronienia</h2>
+<p>Przepisy przytoczono dosłownie w brzmieniu nadanym ustawą z 17 kwietnia 2026 r. (Dz. U. 2026 poz. 646, art. 1 pkt 8, 11–15, 19–22 i 49). Pod każdym przepisem zamieszczono krótki komentarz.</p>
+
+<h3>Rozdział 9 – tytuł</h3>
+<blockquote class="ilaw">„Obiekty zbiorowej ochrony i punkty schronienia”</blockquote>
+
+<h3>Art. 82 – cel</h3>
+<blockquote class="ilaw">„Art. 82. W celu ochrony ludności przed zagrożeniami powstałymi w wyniku klęsk żywiołowych, zdarzeń o charakterze terrorystycznym lub działań wojennych wykorzystuje się obiekty zbiorowej ochrony i punkty schronienia.”</blockquote>
+<p class="icom"><b>Komentarz:</b> ustawa stawia punkty schronienia obok OZO, a nie wśród nich. Punkt schronienia nie jest budowlą ochronną ani miejscem doraźnego schronienia.</p>
+
+<h3>Art. 84a – definicja</h3>
+<blockquote class="ilaw">„Art. 84a. Punkty schronienia to miejsca przydatne do tymczasowego ukrycia ludzi, w obiektach budowlanych albo w innych miejscach, zapewniające spełnienie podstawowej funkcji ochronnej przed nagłymi niebezpiecznymi zjawiskami pogodowymi oraz skutkami użycia konwencjonalnych środków rażenia, w szczególności odłamkami.”</blockquote>
+<p class="icom"><b>Komentarz:</b> definicja ma trzy elementy – przydatność do tymczasowego ukrycia, lokalizację (obiekt budowlany lub inne miejsce, np. przejście podziemne, tunel) oraz ograniczony, „podstawowy” zakres ochrony. Ustawa nie określa dla punktów wymagań technicznych.</p>
+<figure class="ifig"><a href="informacje/art84a.webp" target="_blank" rel="noopener"><img src="informacje/art84a.webp" width="960" height="540" loading="lazy" alt="Punkt schronienia: szybka, podstawowa ochrona. Funkcja: ograniczenie bezpośrednich skutków nagłego zagrożenia. Granica ochrony: to nie jest automatycznie schron, ukrycie ani MDS. Znaczenie: czytelna lokalizacja, dostępność i informacja dla mieszkańców."></a><figcaption>Ilustracja do art. 84a: punkt schronienia – funkcja, granica ochrony i znaczenie.</figcaption></figure>
+
+<h3>Art. 91a – identyfikacja i zawiadomienie</h3>
+<blockquote class="ilaw">„Art. 91a. 1. Właściwy miejscowo komendant powiatowy (miejski) Państwowej Straży Pożarnej identyfikuje punkty schronienia w:
+<ol>
+<li>obiektach budowlanych, wobec których trwa postępowanie o uznanie za budowlę ochronną;</li>
+<li>obiektach budowlanych albo ich częściach, które przed dniem wejścia w życie ustawy pełniły funkcję budowli ochronnej;</li>
+<li>planowanych miejscach organizacji miejsc doraźnego schronienia;</li>
+<li>obiektach budowlanych lub innych miejscach zapewniających spełnienie podstawowej funkcji ochronnej przed skutkami niebezpiecznych zjawisk pogodowych oraz skutkami użycia konwencjonalnych środków rażenia, w szczególności odłamkami.</li>
+</ol>
+2. Komendant powiatowy (miejski) Państwowej Straży Pożarnej zawiadamia o zidentyfikowanych punktach schronienia właściwego wójta (burmistrza, prezydenta miasta) oraz starostę, a także właściciela lub zarządcę nieruchomości, na której znajduje się zidentyfikowany punkt schronienia.”</blockquote>
+<p class="icom"><b>Komentarz:</b> identyfikacja jest wyłącznym zadaniem KP/KM PSP. Zawiadomienie ma charakter informacyjny – nie przysługuje od niego środek zaskarżenia.</p>
+
+<h3>Art. 103a – udostępnienie podczas alarmu</h3>
+<blockquote class="ilaw">„Art. 103a. W razie ogłoszenia alarmu za pomocą systemu powiadamiania, ostrzegania i alarmowania o zagrożeniach, w szczególności alarmu o zagrożeniu uderzeniem z powietrza, właściciel lub zarządca obiektu, w którym znajduje się punkt schronienia, udostępnia go w miarę możliwości osobom chroniącym się przed zagrożeniem, na czas trwania tego zagrożenia.”</blockquote>
+<p class="icom"><b>Komentarz:</b> obowiązek jest „w miarę możliwości”. Nie wymaga stałej gotowości ani obsady, ale zakłada możliwość otwarcia punktu po alarmie.</p>
+
+<h3>Art. 69 pkt 5 – obowiązek osób zaalarmowanych</h3>
+<p>Art. 69 określa obowiązki osób zaalarmowanych lub powiadomionych o zagrożeniu. Nowelizacja dodała w nim pkt 5:</p>
+<blockquote class="ilaw">„5) udostępnienia w miarę możliwości punktu schronienia osobom chroniącym się przed zagrożeniem.”</blockquote>
+<p class="icom"><b>Komentarz:</b> przepis uzupełnia art. 103a o perspektywę każdej osoby, która dysponuje dostępem do punktu (np. pracownik ochrony, administrator).</p>
+
+<h3>Art. 108 – Centralna Ewidencja OZO</h3>
+<p>Art. 108 ust. 3 wylicza, o czym Centralna Ewidencja OZO prowadzona przez Komendanta Głównego PSP gromadzi dane. Nowelizacja dodała pkt 4 i ust. 5:</p>
+<blockquote class="ilaw">„4) punktach schronienia.”</blockquote>
+<blockquote class="ilaw">„5. Dane o punktach schronienia obejmują:
+<ol>
+<li>rodzaj obiektu budowlanego lub innego miejsca;</li>
+<li>lokalizację, w tym dane adresowe oraz współrzędne geograficzne;</li>
+<li>dostępność punktu schronienia.”</li>
+</ol></blockquote>
+
+<h3>Art. 109 ust. 2 pkt 4 – kto wprowadza dane</h3>
+<blockquote class="ilaw">„4) punktów schronienia – dotyczy właściwego miejscowo komendanta powiatowego (miejskiego) Państwowej Straży Pożarnej.”</blockquote>
+<p class="icom"><b>Komentarz:</b> obowiązek wpisu i aktualizacji danych o punktach spoczywa na KP/KM PSP (uchylono dotychczasowy pkt 3).</p>
+
+<h3>Art. 114 ust. 4 – informowanie ludności</h3>
+<blockquote class="ilaw">„4. Przepisy ust. 1–3 stosuje się odpowiednio do punktów schronienia.”</blockquote>
+<p class="icom"><b>Komentarz:</b> oznacza to, że minister podaje do publicznej wiadomości ogólne dane o punktach w województwach i powiatach (ust. 1), a organy ochrony ludności wspólnie z podmiotami informują o lokalizacji, sposobie dotarcia i korzystania, z uwzględnieniem ograniczeń dostępu dla osób z niepełnosprawnościami (ust. 2). Można do tego używać m.in. map i aplikacji mobilnych (ust. 3).</p>
+
+<h3>Art. 201 ust. 3 – przepis przejściowy</h3>
+<blockquote class="ilaw">„3. Komendant Główny Państwowej Straży Pożarnej w terminie 6 miesięcy od dnia uruchomienia Centralnej Ewidencji OZO wprowadzi do tej ewidencji dane dotyczące punktów schronienia, o których mowa w art. 91a, zgromadzone w trakcie inwentaryzacji obiektów zbiorowej ochrony prowadzonej przed dniem wejścia w życie ustawy.”</blockquote>
+<p class="icom"><b>Komentarz:</b> Program OLiOC 2027–2031 podaje, że Centralna Ewidencja OZO została technicznie uruchomiona 31 grudnia 2025 r. Termin z art. 201 ust. 3 należy liczyć od daty uruchomienia ewidencji.</p>
+</section>
+
+<section id="i-4">
+<h2>4. Punkt schronienia w systemie obiektów zbiorowej ochrony</h2>
+<p>Punkt schronienia jest najniższym poziomem ochrony w systemie: uzupełnia sieć budowli ochronnych i miejsc doraźnego schronienia tam, gdzie pełna budowla nie jest dostępna. Jego wartość polega na szybkości dotarcia, a nie na parametrach ochronnych.</p>
+<figure class="ifig"><a href="informacje/rys1.webp" target="_blank" rel="noopener"><img src="informacje/rys1.webp" width="1600" height="900" loading="lazy" alt="Mapa pojęć: obiekty zbiorowej ochrony (budowle ochronne – schrony i ukrycia, miejsca doraźnego schronienia), punkty schronienia i miejsca schronienia."></a><figcaption>Rys. 1. Mapa pojęć: obiekty zbiorowej ochrony, punkty schronienia i miejsca schronienia.</figcaption></figure>
+<div class="isc"><table class="itab">
+<thead><tr><th>Cecha</th><th>Budowle ochronne (schron, ukrycie)</th><th>Miejsce doraźnego schronienia (MDS)</th><th>Punkt schronienia</th></tr></thead>
+<tbody>
+<tr><th scope="row">Podstawa</th><td>art. 83 ustawy OLiOC</td><td>art. 84 i 102 ustawy OLiOC</td><td>art. 84a, 91a, 103a ustawy OLiOC</td></tr>
+<tr><th scope="row">Kto ustala</th><td>wójt, starosta, wojewoda (zarządzenie, porozumienie, decyzja)</td><td>wójt, starosta, wojewoda</td><td>KP/KM PSP – identyfikacja i zawiadomienie</td></tr>
+<tr><th scope="row">Zakres ochrony</th><td>najszerszy (schron – hermetyczność i filtrowentylacja)</td><td>doraźny</td><td>podstawowy: nagłe zjawiska pogodowe, odłamki</td></tr>
+<tr><th scope="row">Wymagania techniczne</th><td>pełne warunki techniczne, kontrola nadzoru budowlanego, PSP, PIS</td><td>rozporządzenie MSWiA z 9.07.2025 r.</td><td>brak rozporządzenia; kryteria pomocnicze PSP</td></tr>
+<tr><th scope="row">Oznakowanie</th><td>znak OC + „SCHRON” / „UKRYCIE” (art. 105)</td><td>znak OC + „MIEJSCE DORAŹNEGO SCHRONIENIA” (art. 105)</td><td>znak OC + zielona tabliczka „PUNKT SCHRONIENIA” (zał. 1a rozp. ppoż.)</td></tr>
+<tr><th scope="row">Korzystanie</th><td>wg zasad udostępnienia budowli</td><td>wg ustaleń organu i właściciela</td><td>po alarmie, w miarę możliwości (art. 103a)</td></tr>
+</tbody></table></div>
+<p>Odrębną kategorią jest <b>miejsce schronienia</b> – pojęcie organizacyjne bez definicji ustawowej i bez urzędowego znaku. Wskazuje się je np. w szkołach, gdy w budynku brak OZO i punktu schronienia (najniższa kondygnacja, bez okien, zasada dwóch ścian, dwa wyjścia).</p>
+<p class="inote">„Na czas pokoju mamy punkty schronienia”, natomiast na czas wojny przewidziane są miejsca doraźnego schronienia, schrony i ukrycia.</p>
+<figure class="ifig"><a href="informacje/rys2.webp" target="_blank" rel="noopener"><img src="informacje/rys2.webp" width="1600" height="900" loading="lazy" alt="Porównanie pięciu kategorii miejsc ochrony: schron, ukrycie, miejsce doraźnego schronienia, punkt schronienia i miejsce schronienia."></a><figcaption>Rys. 2. Pięć kategorii miejsc ochrony – porównanie.</figcaption></figure>
+</section>
+
+<section id="i-5">
+<h2>5. Identyfikacja punktów schronienia</h2>
+<p>Identyfikacja jest zadaniem właściwego miejscowo KP/KM PSP i opiera się na wytycznych pomocniczych PSP, ponieważ dla punktów nie wydano warunków technicznych. Wynik identyfikacji to wpis do ewidencji i zawiadomienie adresatów z art. 91a ust. 2.</p>
+<h3>5.1. Przebieg – pięć kroków</h3>
+<ol class="isteps">
+<li><b>Rozpoznanie (PSP)</b> – obiekty z art. 91a ust. 1: obiekty w postępowaniu o uznanie za budowlę ochronną, dawne budowle ochronne, planowane MDS oraz inne miejsca podstawowej ochrony.</li>
+<li><b>Identyfikacja (PSP)</b> – KP/KM PSP stwierdza, że miejsce spełnia definicję z art. 84a.</li>
+<li><b>Zawiadomienie (PSP)</b> – dokument zawiera adres, podstawę prawną i uzasadnienie; ma charakter informacyjny.</li>
+<li><b>Obowiązki właściciela lub zarządcy</b> – oznakowanie wg załącznika nr 1a; udostępnienie podczas alarmu bez narażania życia i zdrowia.</li>
+<li><b>Informacja publiczna (PSP i organy OL)</b> – lokalizacja, sposób dotarcia i korzystania, ograniczenia dostępu dla osób z niepełnosprawnościami; dane widoczne w narzędziu „Gdzie się ukryć”.</li>
+</ol>
+<figure class="ifig"><a href="informacje/rys3.webp" target="_blank" rel="noopener"><img src="informacje/rys3.webp" width="1600" height="900" loading="lazy" alt="Schemat identyfikacji i zawiadomienia: rozpoznanie, identyfikacja, zawiadomienie, obowiązki właściciela, informacja publiczna."></a><figcaption>Rys. 3. Identyfikacja i zawiadomienie – zadanie KP/KM PSP.</figcaption></figure>
+<h3>5.2. Kryteria kwalifikacji</h3>
+<p>Według wytycznych pomocniczych jako punkty schronienia co do zasady kwalifikuje się obiekty lub ich części, które:</p>
+<ul>
+<li>znajdują się w całości lub w części poniżej poziomu gruntu;</li>
+<li>mają pomieszczenia lub przestrzenie, w których ludzie nie będą narażeni na odłamki wtórne z rozbitych okien lub innych przeszkleń (np. oddzielone od okien przegrodą wewnętrzną zdolną przyjąć uderzenie odłamków szkła);</li>
+<li>mają stropy i ściany o konstrukcji umożliwiającej, w ocenie strażaka, ochronę przed silnym wiatrem i przenoszonymi przez niego przedmiotami oraz przed odłamkami (np. konstrukcje żelbetowe, masywne murowane, mieszane);</li>
+<li>nie mają uwarunkowań stwarzających dodatkowe zagrożenie dla osób przebywających w nich.</li>
+</ul>
+<figure class="ifig"><a href="informacje/rys4.webp" target="_blank" rel="noopener"><img src="informacje/rys4.webp" width="1600" height="900" loading="lazy" alt="Kryteria kwalifikacji punktu schronienia: poniżej poziomu gruntu, ochrona przed odłamkami szkła, wytrzymała konstrukcja, brak dodatkowych zagrożeń."></a><figcaption>Rys. 4. Kryteria kwalifikacji punktu schronienia (wytyczne pomocnicze 1/3).</figcaption></figure>
+<h3>5.3. Uwarunkowania wykluczające</h3>
+<p>Dodatkowe zagrożenie stwarzają w szczególności:</p>
+<ul>
+<li>warunki techniczne użytkowania mogące zagrażać życiu lub zdrowiu (np. roboty budowlane, ostre elementy);</li>
+<li>odbiorniki gazu i przewody gazowe z połączeniami innymi niż spawane lub instalacje gazowe w wątpliwym stanie technicznym (wydzielona kotłownia gazowa zgodna z przepisami zwykle nie wyklucza punktu);</li>
+<li>inne urządzenia i instalacje techniczne, np. elektryczne w złym stanie lub niewłaściwie oddzielone;</li>
+<li>magazynowanie materiałów niebezpiecznych pożarowo;</li>
+<li>sąsiedztwo naziemnych zbiorników z gazami (zwłaszcza cięższymi od powietrza) lub cieczami palnymi.</li>
+</ul>
+<p>Wytyczne dopuszczają wskazanie punktów w innych obiektach na zasadzie eksperckiej oceny, np. w nadziemnych masywnych obiektach żelbetowych bez otworów okiennych.</p>
+<figure class="ifig"><a href="informacje/rys5.webp" target="_blank" rel="noopener"><img src="informacje/rys5.webp" width="1600" height="900" loading="lazy" alt="Uwarunkowania stwarzające dodatkowe zagrożenie: niebezpieczne warunki użytkowania, instalacje gazowe, inne instalacje w złym stanie, materiały niebezpieczne pożarowo, sąsiedztwo zbiorników."></a><figcaption>Rys. 5. Uwarunkowania stwarzające dodatkowe zagrożenie (wytyczne pomocnicze 2/3).</figcaption></figure>
+<h3>5.4. Minimalna pojemność</h3>
+<p>Minimalną pojemność określa się na podstawie wolnej powierzchni dostępnej „ad hoc”, czyli bez wcześniejszego przygotowania (np. bez wyprowadzania pojazdów z garażu). Zalecany wskaźnik to 1,5 m² na osobę:</p>
+<p class="iform"><i>P</i> = <i>A</i> / 1,5 m²/os.</p>
+<p>gdzie <i>P</i> – minimalna pojemność punktu [os.], <i>A</i> – powierzchnia dostępna „ad hoc” [m²]. Przykładowo dla 300 m² wolnej powierzchni pojemność wynosi 200 osób.</p>
+<figure class="ifig"><a href="informacje/rys6.webp" target="_blank" rel="noopener"><img src="informacje/rys6.webp" width="1600" height="900" loading="lazy" alt="Minimalna pojemność punktu schronienia: powierzchnia dostępna ad hoc podzielona przez 1,5 metra kwadratowego na osobę."></a><figcaption>Rys. 6. Minimalna pojemność punktu schronienia (wytyczne pomocnicze 3/3).</figcaption></figure>
+</section>
+
+<section id="i-6">
+<h2>6. Zawiadomienia i informacja publiczna</h2>
+<p>Każdy zidentyfikowany punkt schronienia oznacza dwa zawiadomienia: do organów ochrony ludności oraz do właściciela lub zarządcy nieruchomości (art. 91a ust. 2). Zawiadomienie właściciela uruchamia jego obowiązek oznakowania.</p>
+<div class="isc"><table class="itab">
+<thead><tr><th>Adresat zawiadomienia</th><th>Tryb</th><th>Skutek</th></tr></thead>
+<tbody>
+<tr><td>Wójt (burmistrz, prezydent miasta) i starosta</td><td>na bieżąco, po każdej identyfikacji</td><td>uwzględnienie punktu w informowaniu ludności (art. 114 ust. 2–4) i planowaniu</td></tr>
+<tr><td>Właściciel lub zarządca nieruchomości</td><td>na bieżąco, po każdej identyfikacji</td><td>obowiązek oznakowania (§ 4 ust. 2 pkt 7 rozp. ppoż.) i udostępnienia podczas alarmu (art. 103a)</td></tr>
+</tbody></table></div>
+<h3>6.1. Narzędzie „Gdzie się ukryć”</h3>
+<p>Narzędzie PSP pod adresem <a href="https://gdziesieukryc.pl/">gdziesieukryc.pl</a> udostępniono w grudniu 2025 r. Pokazuje mapę punktów schronienia i wyznacza trasę do najbliższego z nich; po pobraniu danych działa również bez dostępu do internetu.</p>
+<p>Narzędzie nie daje prawa wstępu do obiektów o ograniczonym dostępie – informuje jedynie o lokalizacji i dostępności. Dane z Centralnej Ewidencji OZO nie są informacją publiczną (art. 113), dlatego informowanie ludności odbywa się w trybie art. 114.</p>
+</section>
+
+<section id="i-7">
+<h2>7. Oznakowanie punktów schronienia</h2>
+<div class="ilead"><p>Od 30 września 2026 r. oznakowanie punktów schronienia jest obowiązkiem wynikającym z przepisów przeciwpożarowych. Punkty zidentyfikowane przed tym dniem trzeba oznakować niezwłocznie, <b>najpóźniej do 31 grudnia 2026 r.</b></p></div>
+<h3>7.1. Przepis</h3>
+<p>Rozporządzenie MSWiA z 28 września 2026 r. (Dz. U. poz. 1276) dodało w § 4 ust. 2 rozporządzenia w sprawie ochrony przeciwpożarowej budynków, innych obiektów budowlanych i terenów pkt 7 w brzmieniu:</p>
+<blockquote class="ilaw">„7) oznakowują punkty schronienia, o których mowa w art. 84a ustawy z dnia 5 grudnia 2024 r. o ochronie ludności i obronie cywilnej (…), w sposób określony w załączniku nr 1a do rozporządzenia.”</blockquote>
+<p>Zgodnie z § 2 rozporządzenia zmieniającego punkty zidentyfikowane przed jego wejściem w życie oznakowuje się niezwłocznie, nie później niż do 31 grudnia 2026 r. Rozporządzenie ogłoszono 29 września 2026 r., a w życie weszło następnego dnia (§ 3).</p>
+<p>Obowiązek spoczywa na właścicielach, zarządcach lub użytkownikach budynków, w których zidentyfikowano punkt schronienia. Punkty w obiektach nowo zidentyfikowanych po 30 września 2026 r. oznakowuje się na zasadach ogólnych, po otrzymaniu zawiadomienia.</p>
+<h3>7.2. Wzór oznakowania (załącznik nr 1a)</h3>
+<div class="isc"><table class="itab">
+<thead><tr><th>Element</th><th>Wymiary</th><th>Miejsce</th><th>Kolory (CMYK)</th></tr></thead>
+<tbody>
+<tr><td>Międzynarodowy znak rozpoznawczy obrony cywilnej – tabliczka</td><td>200 × 200 mm</td><td>na budynku</td><td>trójkąt niebieski 88/63/11/25 na tle pomarańczowym 0/50/96/0</td></tr>
+<tr><td>Napis „PUNKT SCHRONIENIA” – tabliczka</td><td>100 × 200 mm</td><td>pod tabliczką ze znakiem OC</td><td>napis biały na tle zielonym 90/10/80/0</td></tr>
+<tr><td>Międzynarodowy znak rozpoznawczy obrony cywilnej – naklejka</td><td>80 × 80 mm</td><td>górny prawy róg drzwi wejściowych do budynku oraz drzwi do punktu</td><td>jak wyżej</td></tr>
+</tbody></table></div>
+<figure class="ifig"><a href="informacje/rys7.webp" target="_blank" rel="noopener"><img src="informacje/rys7.webp" width="1600" height="900" loading="lazy" alt="Obowiązujący wzór oznakowania: pomarańczowa tabliczka z niebieskim trójkątem obrony cywilnej, pod nią zielona tabliczka z białym napisem PUNKT SCHRONIENIA, naklejka na drzwiach."></a><figcaption>Rys. 7. Oznakowanie: obowiązujący, jednolity wzór.</figcaption></figure>
+<h3>7.3. Wymagania wykonawcze z instrukcji PSP</h3>
+<p>Instrukcja oznakowania punktu schronienia publikowana przez jednostki PSP uzupełnia załącznik o zalecenia praktyczne:</p>
+<ul>
+<li>oznakowanie ma być czytelne, widoczne i utrzymywane w stanie zapewniającym rozpoznawalność;</li>
+<li>materiał znaku i nadruku powinien być odporny na warunki atmosferyczne, zwłaszcza wodę i promieniowanie UV;</li>
+<li>na budynku zaleca się umieszczenie tabliczek na ścianie frontowej, z prawej strony głównego wejścia, na wysokości górnej krawędzi drzwi;</li>
+<li>gdy w górnym prawym rogu drzwi jest już inne oznakowanie, naklejkę umieszcza się obok niego.</li>
+</ul>
+<figure class="ifig"><a href="informacje/rys8.webp" target="_blank" rel="noopener"><img src="informacje/rys8.webp" width="1600" height="900" loading="lazy" alt="Schemat wymiarów i lokalizacji oznakowania punktu schronienia oraz zdjęcie oznakowanego wejścia do budynku."></a><figcaption>Rys. 8. Oznakowanie punktu schronienia: schemat wymiarów i lokalizacji oraz przykład oznakowanego wejścia.</figcaption></figure>
+<h3>7.4. Odrębność od oznakowania OZO</h3>
+<p>Budowle ochronne i miejsca doraźnego schronienia oznacza się na podstawie art. 105 ustawy OLiOC znakiem OC oraz napisem „SCHRON”, „UKRYCIE” lub „MIEJSCE DORAŹNEGO SCHRONIENIA”. Zielona tabliczka „PUNKT SCHRONIENIA” nie powinna być używana zamiennie z tymi napisami, ponieważ każdy z nich oznacza inny poziom ochrony.</p>
+<figure class="ifig"><a href="informacje/rys9.webp" target="_blank" rel="noopener"><img src="informacje/rys9.webp" width="1600" height="900" loading="lazy" alt="Oznakowanie obiektów zbiorowej ochrony według art. 105: znak obrony cywilnej oraz tabliczki SCHRON, UKRYCIE i MIEJSCE DORAŹNEGO SCHRONIENIA."></a><figcaption>Rys. 9. Oznakowanie OZO według art. 105 ustawy OLiOC – dla porównania.</figcaption></figure>
+</section>
+
+<section id="i-8">
+<h2>8. Udostępnianie punktów i podział obowiązków</h2>
+<p>Podczas alarmu punkt schronienia ma być otwarty dla osób szukających ochrony, na czas trwania zagrożenia i w miarę możliwości (art. 103a, art. 69 pkt 5). Ustawa nie przewiduje stałej obsady ani wymagań wyposażenia punktu.</p>
+<div class="isc"><table class="itab">
+<thead><tr><th>Podmiot</th><th>Obowiązki</th><th>Podstawa</th></tr></thead>
+<tbody>
+<tr><td>KP/KM PSP</td><td>identyfikacja; zawiadomienie gminy, starosty i właściciela; wprowadzanie i aktualizacja danych w Centralnej Ewidencji OZO</td><td>art. 91a, 109 ust. 2 pkt 4</td></tr>
+<tr><td>Komendant Główny PSP</td><td>prowadzenie Centralnej Ewidencji OZO; wprowadzenie danych z inwentaryzacji w ciągu 6 miesięcy od jej uruchomienia; narzędzie „Gdzie się ukryć”</td><td>art. 108, 201 ust. 3</td></tr>
+<tr><td>Wójt (burmistrz, prezydent miasta), starosta</td><td>informowanie ludności o lokalizacji, dotarciu i korzystaniu, w tym o ograniczeniach dla osób z niepełnosprawnościami</td><td>art. 114 ust. 2–4</td></tr>
+<tr><td>Wojewoda</td><td>koordynacja informowania ludności przez wójtów i starostów</td><td>art. 114 ust. 2</td></tr>
+<tr><td>Minister SWiA</td><td>podawanie do publicznej wiadomości ogólnych informacji o punktach w województwach i powiatach</td><td>art. 114 ust. 1 i 4</td></tr>
+<tr><td>Właściciel lub zarządca obiektu</td><td>oznakowanie wg zał. 1a (do 31.12.2026 r. dla punktów już zidentyfikowanych); udostępnienie podczas alarmu</td><td>§ 4 ust. 2 pkt 7 rozp. ppoż.; art. 103a</td></tr>
+<tr><td>Osoby zaalarmowane</td><td>udostępnienie punktu w miarę możliwości</td><td>art. 69 pkt 5</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="i-9">
+<h2>9. Punkty schronienia w Programie OLiOC na lata 2027–2031</h2>
+<p>Program OLiOC na lata 2027–2031, przyjęty uchwałą nr 202 Rady Ministrów z 6 października 2026 r. (M.P. poz. 1017), wyodrębnia punkty schronienia jako podobszar 5C obszaru 5 „Infrastruktura ochronna”. Łączny budżet Programu wynosi ok. 102,4 mld zł (od 19,1 mld zł w 2027 r. do 21,9 mld zł w 2031 r.). Program jest realizowany od 1 stycznia 2027 r.; zgodnie z nowym art. 156 ust. 5 ustawy OLiOC programy opracowuje się na 5 lat z aktualizacją w okresie obowiązywania.</p>
+<h3>9.1. Diagnoza z lat 2025–2026</h3>
+<div class="inum">
+<div><b>81 823</b><span>punkty schronienia w narzędziu „Gdzie się ukryć” (stan na 2 marca 2026 r.)</span></div>
+<div><b>23,3 mln</b><span>osób – szacowana pojemność (62,8% ludności)</span></div>
+<div><b>5 185</b><span>obiektów skierowanych do oceny przydatności na punkty schronienia</span></div>
+</div>
+<ul>
+<li>Narzędzie „Gdzie się ukryć” uruchomiono w grudniu 2025 r.</li>
+<li>Centralna Ewidencja OZO została technicznie uruchomiona 31 grudnia 2025 r.</li>
+<li>Infrastruktura ochronna jest wciąż w fazie intensywnej inwentaryzacji; zasady dostępu do obiektów wymagają doprecyzowania.</li>
+</ul>
+<h3>9.2. Zadania w podobszarze 5C i powiązanych</h3>
+<ul>
+<li><b>5C Punkty schronienia</b> – priorytetem jest wyznaczenie punktów uzupełniających sieć budowli ochronnych i MDS; dalsze kierunki to dostępność punktu w czasie dotarcia do 5 minut, punkty modułowe lub prefabrykowane oraz oznakowanie.</li>
+<li><b>5E Pozostałe zadania</b> – ewidencja i kontrola infrastruktury ochronnej, w tym rejestr punktów schronienia i utrzymanie Centralnej Ewidencji OZO.</li>
+<li><b>4D</b> – rozwiązania teleinformatyczne do powiadamiania ludności, w tym aplikacje mobilne.</li>
+<li>W części wojewódzkiej środków na zadania obronne obszar 5 otrzymuje 54% – najwięcej spośród obszarów.</li>
+</ul>
+<h3>9.3. Kamienie milowe</h3>
+<div class="isc"><table class="itab">
+<thead><tr><th>Okres</th><th>Planowany efekt</th></tr></thead>
+<tbody>
+<tr><td>2027</td><td>oznakowanie punktów schronienia w całym kraju; wyznaczenie MDS w każdej gminie; osiągnięcie co najmniej połowy ustawowych wskaźników schronienia</td></tr>
+<tr><td>2028–2029</td><td>standardowe zapewnianie budowli ochronnych w nowych obiektach</td></tr>
+<tr><td>2030–2031</td><td>pełna dostępność punktów schronienia, MDS i ukryć</td></tr>
+</tbody></table></div>
+<p>Oznakowanie wymagane rozporządzeniem do 31 grudnia 2026 r. przygotowuje więc realizację pierwszego kamienia milowego Programu na 2027 r.</p>
+</section>
+
+<section id="i-10">
+<h2>10. Harmonogram i terminy</h2>
+<p>Najbliższym wiążącym terminem jest <b>31 grudnia 2026 r.</b> – koniec okresu przejściowego na oznakowanie punktów zidentyfikowanych przed 30 września 2026 r.</p>
+<ol class="itl">
+<li><time>22 grudnia 2025 r.</time><div>Udostępnienie narzędzia „Gdzie się ukryć” (ponad 70 tys. punktów)<small>komunikat MSWiA</small></div></li>
+<li><time>31 grudnia 2025 r.</time><div>Techniczne uruchomienie Centralnej Ewidencji OZO<small>Program OLiOC 2027–2031</small></div></li>
+<li><time>17 kwietnia 2026 r.</time><div>Uchwalenie nowelizacji ustawy OLiOC<small>Dz. U. 2026 poz. 646</small></div></li>
+<li><time>29 maja 2026 r.</time><div>Wejście w życie przepisów o punktach schronienia (art. 84a, 91a, 103a)<small>art. 14 nowelizacji</small></div></li>
+<li><time>30 września 2026 r.</time><div>Wejście w życie obowiązku oznakowania (zał. 1a)<small>Dz. U. 2026 poz. 1276</small></div></li>
+<li><time>6 października 2026 r.</time><div>Przyjęcie Programu OLiOC 2027–2031<small>uchwała RM nr 202, M.P. poz. 1017</small></div></li>
+<li class="now"><time>31 grudnia 2026 r.</time><div>Termin oznakowania punktów zidentyfikowanych przed 30.09.2026 r.; termin zawiadomień właścicieli (poziom min. 95%)<small>§ 2 rozp. z 28.09.2026 r.; odprawa 9.12.2026 r.</small></div></li>
+<li><time>2027</time><div>Oznakowanie punktów w całym kraju (kamień milowy Programu)<small>Program OLiOC 2027–2031</small></div></li>
+<li><time>2030–2031</time><div>Pełna dostępność punktów schronienia, MDS i ukryć<small>Program OLiOC 2027–2031</small></div></li>
+</ol>
+</section>
+
+<section id="i-11">
+<h2>11. Wnioski i rekomendacje</h2>
+<p>Regulacja jest kompletna co do kompetencji i oznakowania, ale nie określa wymagań technicznych, standardu dostępności ani sankcji za nieudostępnienie punktu. Skuteczność systemu zależy więc od jakości danych PSP, oznakowania przez właścicieli i informowania mieszkańców przez gminy.</p>
+<h3>Wnioski</h3>
+<ol class="isteps">
+<li>Punkt schronienia to kategoria „czasu pokoju” i nagłych zdarzeń – nie zastępuje budowli ochronnych ani MDS i nie powinien być tak komunikowany mieszkańcom.</li>
+<li>Status punktu wynika wyłącznie z identyfikacji KP/KM PSP; zawiadomienie ma charakter informacyjny i nie przysługuje od niego środek zaskarżenia.</li>
+<li>Obowiązek udostępnienia jest „w miarę możliwości”. W praktyce dostępność obiektów zamykanych zależy od uzgodnień z właścicielem – to właśnie kategoria „wzajemna pomoc” w narzędziu „Gdzie się ukryć”.</li>
+<li>Termin 31 grudnia 2026 r. dotyczy jednocześnie zawiadomień (cel wewnętrzny PSP) i oznakowania (obowiązek właścicieli). Opóźnienie zawiadomień uniemożliwia właścicielom terminowe oznakowanie.</li>
+<li>Program OLiOC 2027–2031 zakłada oznakowanie punktów w całym kraju w 2027 r. oraz rozwój punktów modułowych – kategoria będzie więc rozbudowywana, a nie tylko inwentaryzowana.</li>
+</ol>
+</section>
+
+<section id="i-12">
+<h2>12. Źródła</h2>
+<p>Akty prawne i dokumenty urzędowe:</p>
+<ol>
+<li><a href="https://eli.gov.pl/api/acts/DU/2026/646/text/T/D20260646L.pdf">Ustawa z dnia 17 kwietnia 2026 r. o zmianie ustawy o ochronie ludności i obronie cywilnej oraz niektórych innych ustaw, Dz. U. 2026 poz. 646</a> (tekst ogłoszony, ELI)</li>
+<li><a href="https://eli.gov.pl/api/acts/DU/2024/1907/text/U/D20241907Lj.pdf">Ustawa z dnia 5 grudnia 2024 r. o ochronie ludności i obronie cywilnej</a> – tekst ujednolicony (ELI)</li>
+<li><a href="https://www.gov.pl/attachment/9e41e9df-93c0-4b1d-a94d-f7ca91e16399">Rozporządzenie MSWiA z dnia 28 września 2026 r. zmieniające rozporządzenie w sprawie ochrony przeciwpożarowej budynków, innych obiektów budowlanych i terenów, Dz. U. 2026 poz. 1276</a></li>
+<li><a href="https://www.gov.pl/attachment/e9756f3b-9636-41b8-bf38-483577c2e416">Uchwała nr 202 Rady Ministrów z dnia 6 października 2026 r. – Program Ochrony Ludności i Obrony Cywilnej na lata 2027–2031, M.P. 2026 poz. 1017</a></li>
+<li><a href="https://api.sejm.gov.pl/eli/acts/DU/2026/946/text.pdf">Rozporządzenie Rady Ministrów z dnia 13 lipca 2026 r. w sprawie szczegółowej zawartości Programu OLiOC, Dz. U. 2026 poz. 946</a></li>
+<li><a href="https://api.sejm.gov.pl/sejm/term10/prints/2307/2307.pdf">Projekt ustawy – druk sejmowy nr 2307 i uzasadnienie</a></li>
+</ol>
+<p class="inote">Opracowanie ma charakter roboczego materiału analitycznego i nie stanowi wykładni wiążącej organów. Pełny dokument z grafikami: <a href="informacje/punkty-schronienia-przepisy-i-analiza.pdf" download>Punkty schronienia – wyciąg z przepisów i analiza (PDF, 3 MB)</a>.</p>
+</section>
+</article>
 </section>
 
 <section class="notes">
@@ -564,18 +946,22 @@ function tabs(){
   if(typeof ZAS.link==='function')ZAS.link({unit:k=>units[k],pick:k=>{if(units[k]&&selected!==units[k])select(units[k],true)},
     at:(len,ll)=>{const u=Object.values(units).find(u=>u.kod.length===len&&u.f&&contains(u,ll.lng,ll.lat));return u?u.kod:null},
     limits:mapLimits,fitPopup:fitPopupOn,issue:openIssue});
-  const V={map:['#view-map','#tab-map',''],zas:['#view-zas','#tab-zas','#zasiegi'],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty']};
+  const V={map:['#view-map','#tab-map',''],zas:['#view-zas','#tab-zas','#zasiegi'],stats:['#view-stats','#tab-stats','#statystyki'],cmp:['#view-cmp','#tab-cmp','#porownanie'],rep:['#view-rep','#tab-rep','#raporty'],inf:['#view-inf','#tab-inf','#informacje']};
   const show=v=>{const was=statsOn;statsOn=v==='stats';
     for(const k in V){$(V[k][0]).hidden=k!==v;$(V[k][1]).setAttribute('aria-selected',k===v)}
-    document.body.classList.toggle('rep-on',v==='rep');
+    document.body.classList.toggle('rep-on',v==='rep');document.body.classList.toggle('inf-on',v==='inf');
+    {const t=$(V[v][1]),c=t.parentNode,tr=t.getBoundingClientRect(),cr=c.getBoundingClientRect();if(tr.right>cr.right||tr.left<cr.left)c.scrollLeft+=tr.left-cr.left-8} // na wąskim ekranie wybrana zakładka ma być widoczna
     if(v==='stats')stats();
     else if(v==='cmp')cmpView();
     else if(v==='zas')ZAS.show(selected?selected.kod:'24');
     else if(v==='rep'){if(selected)RP.kod=selected.kod;rShow()}
+    else if(v==='inf'){}
     else{map.invalidateSize();if(selected&&selected.kod!=='24')map.fitBounds(L.geoJSON(selected.f).getBounds(),{maxZoom:12,padding:[20,20]});else home()}
     const hh=v==='rep'&&rMode==='err'?'#bledy':V[v][2];if(location.hash!==hh)history.replaceState(null,'',hh||location.pathname)};
-  $('#tab-map').onclick=()=>show('map');$('#tab-zas').onclick=()=>show('zas');$('#tab-stats').onclick=()=>show('stats');$('#tab-rep').onclick=()=>show('rep');$('#tab-cmp').onclick=()=>show('cmp');
-  if(location.hash==='#zasiegi')show('zas');else if(location.hash==='#statystyki')show('stats');else if(location.hash==='#porownanie')show('cmp');else if(location.hash==='#raporty')show('rep');else if(location.hash==='#bledy'){rMode='err';rModeUI();show('rep')}
+  $('#tab-map').onclick=()=>show('map');$('#tab-zas').onclick=()=>show('zas');$('#tab-stats').onclick=()=>show('stats');$('#tab-rep').onclick=()=>show('rep');$('#tab-cmp').onclick=()=>show('cmp');$('#tab-inf').onclick=()=>show('inf');
+  // spis treści w Informacjach przewija do rozdziału, adres zostaje #informacje
+  $('#view-inf .itoc').onclick=e=>{const a=e.target.closest('a[href^="#i-"]');if(!a)return;e.preventDefault();const t=document.getElementById(a.getAttribute('href').slice(1));if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+  if(location.hash==='#zasiegi')show('zas');else if(location.hash==='#statystyki')show('stats');else if(location.hash==='#porownanie')show('cmp');else if(location.hash==='#raporty')show('rep');else if(location.hash==='#informacje')show('inf');else if(location.hash==='#bledy'){rMode='err';rModeUI();show('rep')}
 }
 // ---------- zakładka Raporty ----------
 const RP={kod:'24',per:'all',from:0,to:0};
