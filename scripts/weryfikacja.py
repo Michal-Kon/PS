@@ -35,6 +35,47 @@ def fail(out, msg):
     sys.exit(msg)
 
 
+def move_point(p, kod):
+    """Przepisuje punkt do innej gminy we wszystkich liczbach bieżącego odczytu."""
+    old, acc = p[3], p[2]
+    p[3] = kod
+    stats, hist = U.load("stats.json"), U.load("history.json")
+    stan, ph, pg = (U.load(f"pl/{n}.json") for n in ("stan", "historia", "historia_gminy"))
+    date = stats["date"]
+    last = lambda lst: next((h for h in lst if h["date"] == date), {})
+
+    def add(d, k, v):           # liczba albo lista wg dostępności; zero = brak klucza
+        if d is None:
+            return
+        if isinstance(v, list):
+            n = [a + b for a, b in zip(d.get(k, [0, 0, 0]), v)]
+            d[k] = n
+            if not sum(n):
+                del d[k]
+        else:
+            d[k] = d.get(k, 0) + v
+            if not d[k]:
+                del d[k]
+
+    for k, s in ((old, -1), (kod, 1)):
+        one = [s if i == acc else 0 for i in range(3)]
+        for uk in (k, k[:4]):
+            u = stats["units"][uk]
+            u["n"] += s
+            u["acc"][acc] += s
+            u["per10k"] = round(u["n"] / u["pop"] * 1e4, 2) if u["pop"] else None
+        add(last(hist).get("gminy"), k, one)
+        add(last(ph).get("pow"), k[:4], s)
+        # w danych dla Polski gmina może mieć nowszy kod rodzaju – dopasuj po 6 cyfrach
+        for d in (stan["gm"] if stan["date"] == date else None, last(pg).get("gm")):
+            if d is not None:
+                add(d, next((x for x in d if x[:6] == k[:6]), k), s)
+        if stan["date"] == date:
+            add(stan["pow"], k[:4], one)
+    for n, o in (("stats", stats), ("history", hist), ("pl/stan", stan), ("pl/historia", ph), ("pl/historia_gminy", pg)):
+        U.save(n + ".json", o)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="wynik.md")
@@ -82,7 +123,7 @@ def main():
                 entries.remove(old)   # ponowna weryfikacja zmienionej grupy zastępuje stary wpis
             nr += 1
             entries.append({"nr": nr, "t": p["t"], "k": p["k"], "ids": p.get("ids") or [],
-                            "g": p.get("g"), "data": today, "uwaga": uwaga[:500], "zgl": nr_zgl})
+                            "g": err.get("gw", err["g"]) if err else p.get("g"), "data": today, "uwaga": uwaga[:500], "zgl": nr_zgl})
             if err:
                 entries[-1]["stan"] = U.point_state(err)
             lines.append(f"- nr {nr}: {NAMES[p['t']]} – {p.get('opis') or p['k']}")
@@ -101,8 +142,26 @@ def main():
     U.save("zweryfikowane.json", entries)
 
     # przeliczenie raportu błędów na bieżących danych
-    pts = U.load("points.json")["points"]
+    pdata = U.load("points.json")
+    pts = pdata["points"]
     items, verified = U.apply_verified(allx, entries, pts)
+    # niezgodna gmina: zatwierdzony punkt liczy się do gminy ze źródła, pozostałe – do gminy ze współrzędnych
+    gnames = {f["properties"]["kod"]: f["properties"]["nazwa"] for f in U.load("gminy.json")["features"]}
+    by_id, moved = {p[5]: p for p in pts}, {}
+    for x in items + verified:
+        if x["t"] != "gmina_csv" or x["id"] not in by_id:
+            continue
+        gw = x.setdefault("gw", x["g"])
+        kod = (U.source_gmina(x["d"], gnames) if "zw" in x else None) or gw
+        if by_id[x["id"]][3] != kod:
+            move_point(by_id[x["id"]], kod)
+            moved[x["id"]] = kod
+            lines.append(f"- {x['a']}: punkt liczy się teraz do gminy {gnames[kod]}")
+    if moved:
+        U.save("points.json", pdata)
+        for x in items + verified:
+            if x["id"] in moved:
+                x["g"] = moved[x["id"]]
     b["items"], b["zw"] = items, verified
     n, g = U.count_issues(items)
     b["hist"][-1]["n"], b["hist"][-1]["g"] = n, g
