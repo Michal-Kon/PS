@@ -24,7 +24,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import update_data as U  # noqa: E402
 
 NAMES = {"wspolrzedne": "te same współrzędne", "adres_dup": "powtórzony adres",
-         "przesuniecie": "przesunięcie ponad 500 m", "gmina_bez": "gmina bez punktów"}
+         "przesuniecie": "przesunięcie ponad 500 m", "gmina_bez": "gmina bez punktów",
+         "poza": "współrzędne poza województwem", "adres_brak": "brak adresu lub numeru",
+         "adres_niepelny": "adres w mieście bez ulicy", "gmina_csv": "niezgodna gmina"}
 
 
 def fail(out, msg):
@@ -48,6 +50,15 @@ def main():
         fail(args.out, f"błędny format danych ({e}).")
 
     entries = U.load("zweryfikowane.json", [])
+    b = U.load("bledy.json")
+    # wszystkie problemy bieżącego odczytu, bez śladów wcześniejszych weryfikacji
+    allx = []
+    for x in b["items"] + b.get("zw", []):
+        x = dict(x)
+        x.pop("zw", None)
+        x["d"] = re.sub(r" \(zweryfikowano .*?się zmieniły\)$", "", x["d"])
+        allx.append(x)
+    errors = {(x["t"], U.ver_key(x)): x for x in allx if x["t"] in U.POINT_ERRORS}
     today = dt.date.today().isoformat()
     lines = []
     if req.get("akcja") == "dodaj":
@@ -62,12 +73,18 @@ def main():
         for p in poz:
             if p.get("t") not in U.VERIFIABLE or not p.get("k"):
                 fail(args.out, f"tego rodzaju problemu nie można oznaczyć jako prawidłowy: {p.get('t')}.")
+            err = errors.get((p["t"], p["k"]))
+            if p["t"] in U.POINT_ERRORS and err is None:
+                fail(args.out, f"tego błędu nie ma już w raporcie: {NAMES[p['t']]} – {p.get('opis') or p['k']}. "
+                               "Odśwież stronę i zaznacz pozycje jeszcze raz.")
             old = have.get((p["t"], p["k"]))
             if old:
                 entries.remove(old)   # ponowna weryfikacja zmienionej grupy zastępuje stary wpis
             nr += 1
             entries.append({"nr": nr, "t": p["t"], "k": p["k"], "ids": p.get("ids") or [],
                             "g": p.get("g"), "data": today, "uwaga": uwaga[:500], "zgl": nr_zgl})
+            if err:
+                entries[-1]["stan"] = U.point_state(err)
             lines.append(f"- nr {nr}: {NAMES[p['t']]} – {p.get('opis') or p['k']}")
         head = f"✅ Oznaczono jako prawidłowe ({len(poz)}). Uwaga: „{uwaga}”"
     elif req.get("akcja") == "cofnij":
@@ -84,14 +101,7 @@ def main():
     U.save("zweryfikowane.json", entries)
 
     # przeliczenie raportu błędów na bieżących danych
-    b = U.load("bledy.json")
     pts = U.load("points.json")["points"]
-    allx = []
-    for x in b["items"] + b.get("zw", []):
-        x = dict(x)
-        x.pop("zw", None)
-        x["d"] = re.sub(r" \(zweryfikowano .*?się zmieniły\)$", "", x["d"])
-        allx.append(x)
     items, verified = U.apply_verified(allx, entries, pts)
     b["items"], b["zw"] = items, verified
     n, g = U.count_issues(items)
