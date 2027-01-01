@@ -83,7 +83,15 @@ W każdy wtorek o 7:00 czasu polskiego GitHub uruchamia `update-data.yml`, któr
 2. wybiera woj. śląskie i przypisuje punkty do gmin,
 3. porównuje z poprzednim tygodniem i dopisuje wpis do `data/history.json` oraz plik do `data/changes/`,
 4. przelicza `data/stats.json`,
-5. commituje zmiany do `main` i publikuje stronę na nowo.
+5. commituje zmiany do `main` i publikuje stronę na nowo,
+6. zapisuje oryginalny plik CSV w archiwum (niżej).
+
+**Archiwum CSV.** Oryginalny plik z każdego odczytu, dla całej Polski i bez żadnych zmian, jest w wydaniu
+[`archiwum-csv`](https://github.com/Michal-Kon/PS/releases/tag/archiwum-csv) jako `punkty_schronienia_RRRR-MM-DD.zip`
+(od pierwszego odczytu w 2027 r.; wcześniejszych oryginałów nie ma). Nie jest w katalogu `data/`, bo pliki szybko
+powiększałyby repozytorium i stronę. Ponowne uruchomienie tego samego dnia zastępuje plik. Plik, którego skrypt nie
+zdołał przeliczyć, ma w nazwie dopisek `_nieprzeliczony`. Paczkę można podać wprost do skryptu:
+`python3 scripts/update_data.py --date RRRR-MM-DD --csv punkty_schronienia_RRRR-MM-DD.zip`.
 
 Jeśli w nowym pliku jest o ponad połowę mniej punktów niż poprzednio, skrypt przerywa pracę
 bez zapisu (ochrona przed uszkodzonym plikiem źródłowym). Nieudane uruchomienie widać
