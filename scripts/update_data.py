@@ -149,6 +149,22 @@ def meters(a, b):
     return 2 * 6371000 * math.asin(math.sqrt(h))
 
 
+def csv_gmina_desc(name, kod, gnames):
+    """Opis niezgodności gminy; kod – gmina ustalona ze współrzędnych."""
+    if norm_name(name) in ("", "nieznana"):
+        return "w źródle gmina „Nieznana”"
+    return f"w źródle gmina „{name}”, a współrzędne wskazują gminę {gnames.get(kod, kod)}"
+
+
+def source_gmina(desc, gnames):
+    """TERYT gminy podanej w źródle (z opisu niezgodności) albo None, gdy źródło jej nie zna
+    lub leży poza województwem (nazwy gmin w woj. śląskim się nie powtarzają)."""
+    import re
+    m = re.match(r"w źródle gmina „(.*?)”, a współrzędne", desc)
+    ks = [k for k, n in gnames.items() if m and norm_name(n) == norm_name(m.group(1))]
+    return ks[0] if len(ks) == 1 else None
+
+
 def detect_issues(pts, date, gnames, outside_list=(), csv_gmina=None, gkinds=None):
     import re
     out = []
@@ -166,11 +182,9 @@ def detect_issues(pts, date, gnames, outside_list=(), csv_gmina=None, gkinds=Non
             out.append(item("adres_niepelny", p, "adres w mieście bez nazwy ulicy"))
     if csv_gmina:
         for p in pts:
-            c = csv_gmina.get(p[5])
-            if c is None:
-                continue
-            out.append(item("gmina_csv", p, "w źródle gmina „Nieznana”" if norm_name(c) in ("", "nieznana")
-                            else f"w źródle gmina „{c}”, a współrzędne wskazują gminę {gnames.get(p[3], p[3])}"))
+            if p[5] in csv_gmina:
+                name, gw = csv_gmina[p[5]]      # gw – gmina ze współrzędnych (p[3] może być już ze źródła)
+                out.append(item("gmina_csv", p, csv_gmina_desc(name, gw, gnames), gw=gw))
     groups = {}
     for p in pts:
         groups.setdefault((p[0], p[1]), []).append(p)
@@ -399,6 +413,10 @@ def main():
         with open(args.kod_hints, encoding="utf-8") as fh:
             hints = {(p[5], p[0], p[1]): p[3] for p in json.load(fh)["points"]}
 
+    # zatwierdzona „niezgodna gmina”: punkt liczy się do gminy podanej w źródle
+    entries = load("zweryfikowane.json", [])
+    ver_gm = {e["k"]: e for e in entries if e["t"] == "gmina_csv"}
+
     rows = read_csv(args.csv)
     pts, outside, outside_pts, csv_gm, unknown_access = [], [], [], {}, 0
     raw = [r for r in rows if r["Wojewodztwo"].strip() == WOJ]
@@ -423,6 +441,10 @@ def main():
             kod = hints[(pid, round(la, 5), round(lo, 5))]
         else:
             kod = gminy.locate(la, lo)
+        ver = ver_gm.get(pid)
+        if ver:                 # w points.json może być gmina ze źródła – wróć do gminy ze współrzędnych
+            vla, vlo = ver["stan"]["ll"]
+            kod = ver["g"] if abs(vla - la) < 1e-5 and abs(vlo - lo) < 1e-5 else gminy.locate(la, lo)
         if kod is None:
             outside.append(pid)
             outside_pts.append([round(la, 5), round(lo, 5), acc, by_name.get(norm_name(r.get("Gmina"))), r["Adres"].strip(), pid])
@@ -430,7 +452,11 @@ def main():
         pts.append([round(la, 5), round(lo, 5), acc, kod, r["Adres"].strip(), pid])
         gcsv = (r.get("Gmina") or "").strip()
         if "Gmina" in r and norm_name(gcsv) != norm_name(gnames.get(kod)):
-            csv_gm[pid] = gcsv
+            csv_gm[pid] = (gcsv, kod)
+            p = pts[-1]
+            desc = csv_gmina_desc(gcsv, kod, gnames)
+            if ver and same_point(ver["stan"], {"a": p[4], "ll": p[:2], "d": desc}):
+                p[3] = source_gmina(desc, gnames) or kod
     pts.sort(key=lambda p: p[5])
 
     if prev["points"] and len(pts) < MIN_RATIO * len(prev["points"]) and not args.force:
@@ -518,7 +544,7 @@ def main():
         })
 
     items, verified = apply_verified(detect_issues(pts, date, gnames, outside_pts, csv_gm, gkinds),
-                                     load("zweryfikowane.json", []), pts)
+                                     entries, pts)
     nb = save_issues(items, date, verified)
     print("Raport błędów: " + ", ".join(f"{k} {v}" for k, v in sorted(nb.items())))
     print(f"Stan na {date}: {len(pts)} punktów w woj. {WOJ} (cała Polska: {total_pl}).")
