@@ -152,8 +152,18 @@ def reach(edges, adj, etree, start_geom, speeds=SPEEDS):
         res[name] = unary_union([l for l in lines if not l.is_empty])
     return res, d0
 
+def poligon(f):
+    """Naprawia granicę z PRG, gdy jest niepoprawna topologicznie (samoprzecięcia): bez tego bufor
+    i przecięcia gubią części gminy. Zostawia tylko części powierzchniowe."""
+    g = shape(f['geometry'])
+    if g.is_valid: return f
+    g = shapely.make_valid(g)
+    if g.geom_type == 'GeometryCollection':
+        g = unary_union([p for p in g.geoms if p.geom_type in ('Polygon', 'MultiPolygon')])
+    return {**f, 'geometry': mapping(g)}
+
 def load_static():
-    G = {f['properties']['kod']: f for f in json.load(open(f'{ROOT}/data/gminy.json'))['features']}
+    G = {f['properties']['kod']: poligon(f) for f in json.load(open(f'{ROOT}/data/gminy.json'))['features']}
     PW = {f['properties']['kod']: f for f in json.load(open(f'{ROOT}/data/powiaty.json'))['features']}
     WOJ = to_m(shape(json.load(open(f'{ROOT}/data/woj.json'))['features'][0]['geometry']))
     return G, PW, WOJ, json.load(open(f'{ROOT}/data/points.json'))
@@ -214,12 +224,14 @@ def licz_gmine(kod):
                       'z': {s: mapping(rnd(to_deg(z))) for s, z in zones.items()},
                       'km': {s: round(nets[s].length / 1000, 2) for s in nets}})
     # budynki mieszkalne w gminie: liczniki wg maski dostępności punktów (bity 0/1/2)
-    in_gm = [i for i in btree.query(gm, predicate='intersects') if blds[i][1] and gm.contains(geoms[i].representative_point())]
+    in_gm = sorted(int(i) for i in btree.query(gm, predicate='intersects') if blds[i][1] and gm.contains(geoms[i].representative_point()))
     stats = {}
     for s in SPEEDS:
         cnt = [0] * 8
         for i in in_gm: cnt[res_flags[s].get(int(i), 0)] += 1
         stats[s] = cnt
+    # maski budynków od punktów tej gminy (dokładne pasy) – punkt wyjścia dla drugiego przebiegu (udzial)
+    pickle.dump({s: [res_flags[s].get(i, 0) for i in in_gm] for s in SPEEDS}, open(f'{CACHE}/flagi_{kod}.pkl', 'wb'))
     cov = [{'type': 'Feature', 'properties': {'g': s, 'a': a},
             'geometry': mapping(rnd(to_deg(unary_union(zs).simplify(1.5))))} for (s, a), zs in layers.items()]
     json.dump({'type': 'FeatureCollection', 'features': cov}, open(f'{OUT}/pokrycie_{kod}.json', 'w'), separators=(',', ':'))
@@ -227,6 +239,42 @@ def licz_gmine(kod):
     print(kod, G[kod]['properties']['nazwa'], 'obiekty', len(objs), 'krawędzie', len(edges), 'budynki', len(blds), f'{time.time()-t0:.0f}s', flush=True)
     return kod, {'nazwa': G[kod]['properties']['nazwa'], 'powiat': kod[:4], 'punkty': sum(len(o['pts']) for o in objs.values()),
                  'obiekty': len(objs), 'mieszkalne': len(in_gm), 'w_zasiegu': stats, 'budynki_zagr': foreign}
+
+def udzial(kod):
+    """Budynki mieszkalne gminy w zasięgu: od punktów z dowolnej gminy, także sąsiedniej.
+
+    Budynek należy do gminy, na której terenie leży, a jest „w zasięgu”, gdy jego obrys styka się
+    z pasem zasięgu któregokolwiek punktu (obiekty_*.json tej gminy i gmin w promieniu MARGIN).
+    Jak w licz_gmine nie liczy się budynek, w którym stoi sam punkt, od jego własnego pasa.
+    Zwraca liczniki wg maski dostępności punktów (bity 0/1/2), jak licz_gmine."""
+    G, PW, WOJ, _ = load_static()
+    gm = to_m(shape(G[kod]['geometry'])); area = gm.buffer(MARGIN)
+    powiaty = [k for k, f in PW.items() if to_m(shape(f['geometry'])).intersects(area)]
+    res = [g for p in powiaty for g, m in bdot(p) if m and g.intersects(gm) and gm.contains(g.representative_point())]
+    tree = STRtree(res); gmb = gm.buffer(1)
+    objs = []
+    for k, f in G.items():
+        p = f'{OUT}/obiekty_{k}.json'
+        if os.path.exists(p) and to_m(shape(f['geometry'])).intersects(area):
+            objs += json.load(open(p))
+    fp = f'{CACHE}/flagi_{kod}.pkl'
+    first = pickle.load(open(fp, 'rb')) if os.path.exists(fp) else {}
+    stats = {}
+    for s in SPEEDS:
+        flags = list(first[s]) if len(first.get(s, [])) == len(res) else [0] * len(res)
+        for o in objs:
+            mask = 0
+            for pt in o['pts']: mask |= 1 << pt[2]
+            z = to_m(shape(o['z'][s]))
+            if z.is_empty or not z.intersects(gmb): continue
+            own = to_m(shape(o['bud'])).buffer(1) if o.get('bud') else None
+            for i in tree.query(z, predicate='dwithin', distance=0.5):
+                if own is not None and own.contains(res[int(i)].representative_point()): continue
+                flags[int(i)] |= mask
+        cnt = [0] * 8
+        for f in flags: cnt[f] += 1
+        stats[s] = cnt
+    return kod, len(res), stats
 
 def main(gminy_kody):
     os.makedirs(f'{CACHE}/bdot', exist_ok=True); os.makedirs(OUT, exist_ok=True)
@@ -251,6 +299,22 @@ def main(gminy_kody):
             kod, entry = fut.result()
             meta['gminy'][kod] = entry
             json.dump(meta, open(meta_path, 'w'), ensure_ascii=False, separators=(',', ':'))
+    udzialy(gminy_kody, meta, jobs)
+
+def udzialy(gminy_kody, meta, jobs):
+    G, *_ = load_static()
+    meta_path = f'{OUT}/meta.json'
+    # drugi przebieg, gdy są już zasięgi wszystkich gmin: budynki w zasięgu także od punktów z sąsiednich gmin
+    # (liczone na nowo dla przeliczanych gmin i ich sąsiadów, bo ich budynki mogą leżeć przy nowych pasach)
+    area = lambda k: to_m(shape(G[k]['geometry'])).buffer(MARGIN)
+    zm = STRtree([area(k) for k in gminy_kody])
+    dalej = [k for k in sorted(G) if k in meta['gminy'] and len(zm.query(to_m(shape(G[k]['geometry'])), predicate='intersects'))]
+    with ProcessPoolExecutor(jobs, max_tasks_per_child=1) as ex:
+        for fut in as_completed([ex.submit(udzial, k) for k in dalej]):
+            kod, n_res, stats = fut.result()
+            meta['gminy'][kod].update({'mieszkalne': n_res, 'w_zasiegu': stats})
+    meta['zasieg_ponad_granicami'] = True
+    json.dump(meta, open(meta_path, 'w'), ensure_ascii=False, separators=(',', ':'))
 
 if __name__ == '__main__':
     main(sys.argv[1:])
