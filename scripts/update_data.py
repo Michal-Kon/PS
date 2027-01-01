@@ -15,7 +15,8 @@ Tylko biblioteka standardowa Pythona (3.9+), bez dodatkowych pakietów.
 
 Użycie:
   python scripts/update_data.py                       # pobiera CSV z sieci
-  python scripts/update_data.py --csv plik.csv        # lokalny plik
+  python scripts/update_data.py --csv plik.csv        # lokalny plik (także .zip z archiwum)
+  python scripts/update_data.py --archiwum KATALOG    # dodatkowo zapisz oryginalny CSV w .zip z datą
   python scripts/update_data.py --date 2026-12-07     # wymuszona data stanu
 """
 import argparse
@@ -27,6 +28,7 @@ import math
 import os
 import sys
 import urllib.request
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import polska  # noqa: E402  zestawienie dla całej Polski (zakładka „Porównanie”)
@@ -368,14 +370,24 @@ def save_issues(items, date, verified=()):
 
 # ---------- dane ----------
 
-def read_csv(src):
+def read_csv(src, archive=None):
+    """Wczytuje CSV z sieci, z pliku albo z paczki .zip (archiwum). archive – ścieżka
+    paczki .zip, w której zapisać oryginalny plik bez żadnych zmian."""
     if src.startswith("http"):
         req = urllib.request.Request(src, headers={"User-Agent": "ps-app-data-update"})
         with urllib.request.urlopen(req, timeout=180) as r:
-            text = r.read().decode("utf-8-sig")
+            data = r.read()
+    elif src.endswith(".zip"):
+        with zipfile.ZipFile(src) as z:
+            data = z.read(z.namelist()[0])
     else:
-        with open(src, encoding="utf-8-sig") as fh:
-            text = fh.read()
+        with open(src, "rb") as fh:
+            data = fh.read()
+    if archive:     # przed sprawdzeniem treści, żeby zachować także plik, którego nie da się przeliczyć
+        os.makedirs(os.path.dirname(os.path.abspath(archive)), exist_ok=True)
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            z.writestr(os.path.basename(archive)[:-4] + ".csv", data)
+    text = data.decode("utf-8-sig")
     rows = list(csv.DictReader(io.StringIO(text)))
     need = {"Identyfikator publiczny", "Wojewodztwo", "Szerokosc geograficzna",
             "Dlugosc geograficzna", "Adres", "Dostepnosc"}
@@ -393,6 +405,8 @@ def main():
     ap.add_argument("--kod-hints", default=None,
                     help="plik points.json, z którego brać gminę dla punktów o tych samych współrzędnych "
                          "(używane przy odtwarzaniu historii)")
+    ap.add_argument("--archiwum", default=None, metavar="KATALOG",
+                    help="zapisz tu oryginalny CSV jako punkty_schronienia_RRRR-MM-DD.zip")
     args = ap.parse_args()
     date = args.date or dt.date.today().isoformat()
 
@@ -417,7 +431,7 @@ def main():
     entries = load("zweryfikowane.json", [])
     ver_gm = {e["k"]: e for e in entries if e["t"] == "gmina_csv"}
 
-    rows = read_csv(args.csv)
+    rows = read_csv(args.csv, args.archiwum and os.path.join(args.archiwum, f"punkty_schronienia_{date}.zip"))
     pts, outside, outside_pts, csv_gm, unknown_access = [], [], [], {}, 0
     raw = [r for r in rows if r["Wojewodztwo"].strip() == WOJ]
     for r in raw:

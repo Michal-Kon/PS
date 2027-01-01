@@ -1,6 +1,8 @@
 # Co tydzień pobiera CSV z punktami schronienia (dane.gov.pl / KG PSP),
 # wybiera woj. śląskie, przelicza statystyki, zapisuje historię zmian
 # i commituje wynik do main. Potem publikuje stronę na nowo.
+# Oryginalny CSV (cała Polska) trafia spakowany, z datą w nazwie, do wydania „archiwum-csv”;
+# pliki są za duże, żeby trzymać je w historii repozytorium.
 name: Cotygodniowa aktualizacja danych
 
 on:
@@ -31,7 +33,17 @@ jobs:
         with:
           python-version: "3.12"
       - name: Pobierz i przelicz dane
-        run: python scripts/update_data.py
+        id: przelicz
+        run: python scripts/update_data.py --archiwum "$RUNNER_TEMP/archiwum"
+      # także po błędzie przeliczania: wtedy oryginał jest najbardziej potrzebny
+      - name: Przekaż oryginalny CSV do archiwum
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: csv-${{ steps.przelicz.outcome }}
+          path: ${{ runner.temp }}/archiwum/*.zip
+          if-no-files-found: ignore
+          retention-days: 90
       - name: Commit, jeśli dane się zmieniły
         id: commit
         run: |
@@ -46,6 +58,31 @@ jobs:
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+  # osobne zadanie: błąd archiwum nie wstrzymuje publikacji danych, ale jest widoczny w Actions
+  archiwum:
+    needs: update
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: csv-*
+          path: csv
+      - name: Dodaj CSV do wydania „archiwum-csv”
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          # plik, którego nie udało się przeliczyć, dostaje dopisek i nie zastępuje dobrego z tego samego dnia
+          for f in csv/csv-failure/*.zip; do mv "$f" "${f%.zip}_nieprzeliczony.zip"; done
+          pliki=(csv/*/*.zip)
+          if [ ${#pliki[@]} -eq 0 ]; then echo "::error::Brak pliku CSV do archiwum"; exit 1; fi
+          gh release view archiwum-csv >/dev/null 2>&1 || gh release create archiwum-csv --title "Archiwum CSV – punkty schronienia, cała Polska" --notes "Oryginalne pliki CSV z gdziesieukryc.pl (KG PSP), jeden na każdy odczyt, z datą odczytu w nazwie. Dodaje je automat „Cotygodniowa aktualizacja danych”. Nie usuwać." --latest=false
+          gh release upload archiwum-csv "${pliki[@]}" --clobber
 
   deploy:
     needs: update
