@@ -218,8 +218,13 @@ def detect_issues(pts, date, gnames, outside_list=(), csv_gmina=None, gkinds=Non
 
 # ---------- pozycje zweryfikowane jako prawidłowe ----------
 # data/zweryfikowane.json: lista wpisów {nr, t, k, ids, g, data, uwaga, zgl}
+# (dla błędów pojedynczego punktu także „stan”: {a, ll, d} z chwili zatwierdzenia)
 # dodawanych przez zgłoszenia (issues) „Weryfikacja: …” – patrz scripts/weryfikacja.py.
-VERIFIABLE = {"wspolrzedne", "adres_dup", "przesuniecie", "gmina_bez"}
+# błędy pojedynczego punktu, np. skrzyżowanie poza miejscowością, które nie ma adresu,
+# albo punkt tuż przy granicy gmin (granice w aplikacji są uproszczone)
+POINT_ERRORS = {"poza", "adres_brak", "adres_niepelny", "gmina_csv"}
+VERIFIABLE = {"wspolrzedne", "adres_dup", "przesuniecie", "gmina_bez"} | POINT_ERRORS
+SAME_PLACE_M = 50       # drobna korekta współrzędnych nie unieważnia zatwierdzonego błędu
 
 
 def ver_key(x):
@@ -233,13 +238,30 @@ def ver_key(x):
         return f"{x['id']}|{x.get('ev')}"
     if t == "gmina_bez":
         return x["g"]
+    if t in POINT_ERRORS:
+        return x["id"] or None
     return None
+
+
+def point_state(x):
+    """Dane punktu, na podstawie których zatwierdzono błąd."""
+    return {"a": x["a"].strip(), "ll": x["ll"], "d": x["d"]}
+
+
+def same_point(state, x):
+    """Czy punkt ma nadal ten sam adres, opis błędu i (z dokładnością do SAME_PLACE_M) położenie."""
+    if state["a"] != x["a"].strip() or state["d"] != x["d"]:
+        return False
+    if not state["ll"] or not x["ll"]:
+        return state["ll"] == x["ll"]
+    return meters(state["ll"], x["ll"]) <= SAME_PLACE_M
 
 
 def apply_verified(items, entries, pts):
     """Dzieli problemy na bieżące i zweryfikowane. Wpis obowiązuje, dopóki grupa się
     nie powiększyła, a żaden z jej punktów nie zmienił adresu ani położenia
-    (usunięcie punktu z grupy nie unieważnia wpisu)."""
+    (usunięcie punktu z grupy nie unieważnia wpisu). Zatwierdzony błąd punktu
+    obowiązuje, dopóki nie zmieni się jego adres, położenie lub opis błędu."""
     by_id = {p[5]: p for p in pts}
     groups = {}
     for x in items:
@@ -264,6 +286,8 @@ def apply_verified(items, entries, pts):
         grp = groups.get(key, [])
         if e["t"] in ("wspolrzedne", "adres_dup"):
             valid = all(x["id"] in set(e["ids"]) for x in grp) and still_same(e)
+        elif e["t"] in POINT_ERRORS:
+            valid = all(same_point(e["stan"], x) for x in grp)
         else:
             valid = True
         (ok if valid else stale)[key] = e

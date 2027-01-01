@@ -1196,10 +1196,11 @@ const BT={poza:[0,'Współrzędne poza województwem','Sprawdzić i poprawić ws
   gmina_bez:[2,'Gmina bez punktów','Ustalić, czy w gminie są obiekty, które powinny być w zbiorze.']};
 // punkty usunięte ze zbioru: tylko informacja, bez potwierdzania i poza liczbą problemów
 const usun=u=>(ERR.usuniete||[]).filter(x=>u.kod==='24'||inU(u,x.g)).sort((a,b)=>(b.ev||'').localeCompare(a.ev||'')||gName(a.g).localeCompare(gName(b.g),'pl')||a.a.localeCompare(b.a,'pl'));
-const VER=new Set(['wspolrzedne','adres_dup','przesuniecie','gmina_bez']);
+const VERP=new Set(['poza','adres_brak','adres_niepelny','gmina_csv']); // błędy pojedynczego punktu
+const VER=new Set(['wspolrzedne','adres_dup','przesuniecie','gmina_bez',...VERP]);
 const SEV=['Błędy','Do weryfikacji','Braki'],SCOL=['#c0392b','#d68a00','#6b7785'];
 let ERR=null,rMode='stat';
-const getErr=()=>ERR?Promise.resolve(ERR):get('bledy.json').then(d=>ERR=d);
+const getErr=()=>ERR?Promise.resolve(ERR):get('bledy.json').then(d=>{d.items.forEach(x=>{if(!x.k&&VERP.has(x.t))x.k=x.id});return ERR=d});
 const inU=(u,g)=>u.kod==='24'||(g&&g.startsWith(u.kod));
 const gName=k=>units[k]?units[k].name:'–';
 function eData(){
@@ -1218,8 +1219,8 @@ function eRender(){
   if(prev)S.push(`Od poprzedniego odczytu (${pd(prev)}): nowe ${E.nw}${E.fixed!=null?`, poprawione ${E.fixed}`:''}.`);
   if(E.us.length)S.push(`Usunięte ze zbioru w ostatnich 90 dniach: ${pl(E.us.length,'punkt','punkty','punktów')} (informacyjnie, nie jest to problem).`);
   if(byT.length){const top=byT.slice().sort((a,b)=>b[1]-a[1])[0];S.push(`Najczęstszy problem: ${BT[top[0]][1].toLowerCase()} (${fmt(top[1])}).`)}
-  if(!ERR.items.some(x=>x.t==='gmina_csv'||x.t==='poza'))S.push('Sprawdzenie zgodności gminy ze źródłem i punktów poza województwem zacznie działać od najbliższej cotygodniowej aktualizacji danych.');
-  const kp=[[SEV[0],cnt[0],'do poprawy w źródle'],[SEV[1],cnt[1],'mogą być poprawne'],[SEV[2],cnt[2],'gminy bez punktów'],
+  if(![...ERR.items,...(ERR.zw||[])].some(x=>x.t==='gmina_csv'||x.t==='poza'))S.push('Sprawdzenie zgodności gminy ze źródłem i punktów poza województwem zacznie działać od najbliższej cotygodniowej aktualizacji danych.');
+  const kp=[[SEV[0],cnt[0],'do poprawy lub wyjaśnienia'],[SEV[1],cnt[1],'mogą być poprawne'],[SEV[2],cnt[2],'gminy bez punktów'],
     ['Nowe / poprawione',`+${E.nw} / −${E.fixed??'–'}`,prev?`od ${pd(prev)}`:'pierwszy odczyt']];
   const gl=lv==='gm'?[]:Object.values(units).filter(g=>g.kod.length===7&&inU(u,g.kod)).map(g=>{const c=[0,1,2].map(s=>its.filter(x=>x.g===g.kod&&x.s===s).length);return{g,c,t:c[0]+c[1]+c[2]}}).filter(r=>r.t).sort((a,b)=>b.t-a.t);
   const glShow=lv==='woj'?gl.slice(0,15):gl;
@@ -1237,8 +1238,8 @@ function eRender(){
   <section class="pb"><h3>Liczba problemów w kolejnych odczytach</h3>${sevLeg}${svgArea([0,1,2].map(k=>H.map(c=>c[k])),labs,tip,SCOL)}<p class="rn">Przesunięcia są pokazywane przez ${90} dni od zdarzenia.</p></section>
   ${glShow.length>1?`<section><h3>${lv==='woj'?'15 gmin z największą liczbą problemów':'Problemy w gminach powiatu'}</h3><table class="rref"><thead><tr><th>Gmina</th>${SEV.map(s=>`<th>${s}</th>`).join('')}<th>Razem</th></tr></thead><tbody>${glShow.map(r=>`<tr><td>${esc(r.g.name)}</td>${r.c.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(r.t)}</b></td></tr>`).join('')}</tbody></table></section>`:''}
   <section class="pb"><h3>Lista do sprawdzenia (${fmt(rows.length)})</h3>
-  ${rows.some(x=>VER.has(x.t))?`<div class="vbar noprint edo"><p>Pozycje, które sprawdziłeś i które są prawidłowe (np. kilka klatek pod jednym adresem), zaznacz w pierwszej kolumnie, wpisz uwagę i kliknij przycisk. Zaznaczenie jednego punktu obejmuje całą grupę (ten sam adres lub te same współrzędne). Błędów nie da się oznaczyć – trzeba je poprawić w źródle.</p>
-  <div><input id="vNote" maxlength="300" placeholder="Uwaga (wymagana), np. 3 klatki w jednym bloku" aria-label="Uwaga do weryfikacji"><button class="btn" id="vGo" disabled>Oznacz jako prawidłowe</button></div><p id="vMsg" class="rn" role="status"></p></div>`:''}
+  ${rows.some(x=>VER.has(x.t))?`<div class="vbar noprint edo"><p>Pozycje, które sprawdziłeś i które są prawidłowe (np. kilka klatek pod jednym adresem, skrzyżowanie bez adresu, punkt tuż przy granicy gmin), zaznacz w pierwszej kolumnie, wpisz uwagę i kliknij przycisk. Zaznaczenie jednego punktu obejmuje całą grupę (ten sam adres lub te same współrzędne). Błąd, który da się usunąć, lepiej poprawić w źródle; jako prawidłowy oznacz tylko taki, którego poprawić się nie da albo który wynika z uproszczonych granic w aplikacji.</p>
+  <div><input id="vNote" maxlength="300" placeholder="Uwaga (wymagana), np. 3 klatki w jednym bloku albo skrzyżowanie dróg, brak adresu" aria-label="Uwaga do weryfikacji"><button class="btn" id="vGo" disabled>Oznacz jako prawidłowe</button></div><p id="vMsg" class="rn" role="status"></p></div>`:''}
   <div class="rflt noprint">${SEV.map((s,i)=>`<label class="ck"><input type="checkbox" data-s="${i}" checked> ${s} (${fmt(cnt[i])})</label>`).join('')}</div>
   <div class="rsc"><table id="eTab" class="etab"><thead><tr><th>Lp.</th><th>Identyfikator</th><th>Adres</th><th>Gmina</th><th>Problem</th><th>Co sprawdzić</th><th>Wykryto</th><th>Uwagi gminy</th></tr></thead><tbody>
   ${rows.map((x,i)=>`<tr data-s="${x.s}"${x.k?` data-g="${esc(x.t+'|'+x.k)}"`:''}><td>${VER.has(x.t)&&x.k?`<input type="checkbox" class="vck noprint edo" aria-label="Zaznacz do oznaczenia jako prawidłowe"> `:''}<span class="lp">${i+1}</span></td><td>${esc(x.id||'–')}</td><td>${x.ll?`<a href="https://www.google.com/maps?q=${x.ll[0]},${x.ll[1]}" target="_blank" rel="noopener">${esc(x.a||'–')}</a>`:esc(x.a||'–')}</td><td>${esc(gName(x.g))}</td><td><span class="sev s${x.s}">${BT[x.t]?BT[x.t][1]:esc(x.t)}</span><br><small>${esc(x.d)}</small></td><td>${BT[x.t]?BT[x.t][2]:''}</td><td>${pd(x.od)}</td><td class="uw"></td></tr>`).join('')}</tbody></table></div></section>
@@ -1275,7 +1276,7 @@ function vBind(rows){
   const go=$('#vGo');if(!go)return;
   const by=new Map();rows.forEach(x=>{if(x.k){const g=x.t+'|'+x.k;if(!by.has(g))by.set(g,[]);by.get(g).push(x)}});
   const sel=()=>[...new Set([...document.querySelectorAll('#eTab tr[data-g] .vck:checked')].map(c=>c.closest('tr').dataset.g))];
-  const upd=()=>{const n=sel().length,ok=n&&$('#vNote').value.trim();go.disabled=!ok;go.textContent=`Oznacz jako prawidłowe${n?` (${n} ${n===1?'grupa':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'grupy':'grup'})`:''}`};
+  const upd=()=>{const n=sel().length,ok=n&&$('#vNote').value.trim();go.disabled=!ok;go.textContent=`Oznacz jako prawidłowe${n?` (${n} ${n===1?'pozycja':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'pozycje':'pozycji'})`:''}`};
   document.querySelectorAll('#eTab .vck').forEach(c=>c.onchange=()=>{const g=c.closest('tr').dataset.g;document.querySelectorAll('#eTab tr[data-g]').forEach(tr=>{if(tr.dataset.g===g)tr.querySelector('.vck').checked=c.checked});upd()});
   $('#vNote').oninput=upd;
   go.onclick=()=>{
@@ -1296,7 +1297,7 @@ function zwS(u){
   const zw=(ERR.zw||[]).filter(x=>u.kod==='24'||inU(u,x.g));if(!zw.length)return '';
   const by=new Map();zw.forEach(x=>{const n=x.zw.nr;if(!by.has(n))by.set(n,[]);by.get(n).push(x)});
   return `<details class="vdet noprint"><summary>Zweryfikowane jako prawidłowe (${fmt(by.size)} ${by.size===1?'pozycja':'pozycji'}, ${fmt(zw.length)} ${zw.length===1?'punkt':zw.length%10>=2&&zw.length%10<=4&&(zw.length%100<12||zw.length%100>14)?'punkty':'punktów'})</summary>
-  <p class="rn">Te pozycje nie są liczone jako problemy. Wrócą do raportu, gdy pod adresem lub w miejscu pojawi się nowy punkt albo któryś punkt zmieni adres lub położenie.</p>
+  <p class="rn">Te pozycje nie są liczone jako problemy. Wrócą do raportu, gdy pod adresem lub w miejscu pojawi się nowy punkt albo któryś punkt zmieni adres lub położenie. Błąd punktu wróci, gdy w źródle zmieni się jego adres, gmina albo położenie o ponad 50 m.</p>
   <div class="rsc"><table class="etab"><thead><tr><th>Nr</th><th>Rodzaj</th><th>Gmina</th><th>Adres / miejsce</th><th>Punkty</th><th>Zweryfikowano</th><th>Uwaga</th><th class="edo"></th></tr></thead><tbody>
   ${[...by].map(([n,xs])=>{const x=xs[0];return `<tr><td>${n}</td><td>${BT[x.t]?BT[x.t][1]:esc(x.t)}</td><td>${esc(gName(x.g))}</td><td>${esc(x.t==='gmina_bez'?'cała gmina':x.a)}</td><td>${x.t==='gmina_bez'?'–':xs.length}</td><td>${pd(x.zw.data)}</td><td>${esc(x.zw.uwaga)}</td><td class="edo"><button class="btn sm" data-nr="${n}">Cofnij</button></td></tr>`}).join('')}</tbody></table></div><p id="zMsg" class="rn" role="status"></p></details>`;
 }
